@@ -758,3 +758,17 @@ test('single named provider default stays the only choice', async () => {
   assert.deepEqual(selections, [])
   await act(async () => { tree.unmount() })
 })
+
+test('embedded pane takes the host menu width instead of a fixed one', () => {
+  const rule = selector => client.CSS.split(`${selector} {`)[1]?.split('}')[0] ?? ''
+  const pane = rule('.re-native-pane')
+  // The pane keeps the plugin design width but must be allowed to shrink to
+  // the host's content box (DSH 0.2.3 pins its model menu to 240px).
+  assert.match(pane, /width: 312px;/u)
+  assert.match(pane, /max-width: 100%;/u)
+  assert.match(pane, /box-sizing: border-box;/u)
+  const effort = rule('.re-native-effort')
+  assert.match(effort, /width: 100%;/u)
+  assert.match(effort, /max-width: 100%;/u)
+  assert.doesNotMatch(effort, /width: min\(/u)
+})

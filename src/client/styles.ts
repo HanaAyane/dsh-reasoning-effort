@@ -343,6 +343,14 @@ ${runnerIds.map(id => `
   animation: re-menu-in 150ms cubic-bezier(.22,1,.36,1);
 }
 .re-native-pane {
+  /* The host owns the menu surface: DSH 0.2.3 pins its model menu to 240px
+     (.settingsMenu) and clips overflow, while older hosts size the menu to
+     its content. Start at the plugin's 312px design width and let the host's
+     content box narrow it, instead of assuming a fixed menu width. */
+  width: 312px;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   outline: none;
   animation: re-native-pane-in 150ms cubic-bezier(.22,1,.36,1);
 }
@@ -351,7 +359,10 @@ ${runnerIds.map(id => `
   to { opacity: 1; transform: translateY(0); }
 }
 .re-native-effort {
-  width: min(312px, calc(100vw - 40px));
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   max-height: min(312px, calc(100vh - 144px));
   overflow: auto;
   overscroll-behavior: contain;
