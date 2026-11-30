@@ -92,16 +92,24 @@ interface HostWebServer {
     readonly kind: 'prefix'
     readonly path: string
     readonly handler: (request: HostRouteRequest, response: HostRouteResponse) => void | Promise<void>
+    /**
+     * 0.2.3+ carrier admission for this route. Older hosts ignore the field and
+     * rely on the handler's own `requestRejection` fence instead.
+     */
+    readonly auth?: 'required'
   }): () => void
 }
 
 /**
- * The Host/Origin and browser-session fence the `/api` transport applies. This
- * channel reads it from the connection service so it stays exactly as
- * unreachable as the rest of the Host API.
+ * Host/Origin and browser-session fence for a raw Web route.
+ *
+ * DSH <= 0.2.2 exposes `requestRejection` and has no route auth, so the
+ * handler calls it. 0.2.3 removed the method and moved admission into
+ * `webServer.register({ auth })`, which answers 401/403/503 before the handler
+ * runs; the call is therefore optional on newer Hosts.
  */
 interface HostConnection {
-  requestRejection(request: HostRouteRequest): 401 | 403 | undefined
+  requestRejection?(request: HostRouteRequest): 401 | 403 | undefined
 }
 
 /** One guidance result handed to the browser half. */
@@ -441,10 +449,16 @@ export function apply(ctx: Context, config?: StoreShape): void {
   // only `credentials`, while `HostConnectionService.register` still reads
   // `owner.webServer` off its own context, so `rpc.handle` throws
   // `cannot get property "webServer" without inject` for EVERY caller — no
-  // inject declaration of ours can repair it. Registering the route here and
-  // asking the connection service for the same `requestRejection` fence keeps
+  // inject declaration of ours can repair it. Registering the route here keeps
   // the channel exactly as reachable as the shared `/api` transport, and keeps
   // the split working on builds where `rpc.handle` does register.
+  //
+  // Admission differs by Host generation: DSH <= 0.2.2 has no route auth, so
+  // the handler applies `connection.requestRejection` itself. DSH 0.2.3 removed
+  // that method and moved the fence into `webServer.register({ auth })`, which
+  // answers 401/403/503 before the handler runs. The route declares
+  // `auth: 'required'` (ignored by older Hosts) and the optional fence call
+  // keeps both generations on one code path.
   ctx.inject(['connection', 'webServer'], (routeCtx) => {
     // `ctx.get` rather than the property proxy: both services are declared
     // above, so the callback only runs once they are active, and the global
@@ -456,8 +470,10 @@ export function apply(ctx: Context, config?: StoreShape): void {
     routeCtx.effect(() => webServer.register({
       kind: 'prefix',
       path: RPC_CHANNEL,
+      // 0.2.3+ carrier admission; older Hosts ignore the field.
+      auth: 'required',
       handler: async (request, response) => {
-        const rejection = connection.requestRejection(request)
+        const rejection = connection.requestRejection?.(request)
         if (rejection !== undefined) {
           response.writeHead(rejection)
           response.end(rejection === 401 ? 'unauthorized' : 'forbidden')

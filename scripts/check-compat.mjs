@@ -67,6 +67,65 @@ test('undeclared reasoning still offers optional guidance', async () => {
   assert.equal((await diagnose(undefined, [])).needsGuide, true)
 })
 
+async function hostRoute(connection) {
+  let route
+  const services = {
+    settings: { describe: () => [], prepareDocument: async () => undefined },
+    llm: { resolveModelInfo: async () => ({}) },
+    connection,
+    webServer: { register: value => { route = value; return () => {} } },
+  }
+  const ctx = { get: name => services[name], inject: (_, callback) => callback(ctx), effect: callback => callback() }
+  host.apply(ctx)
+  return route
+}
+
+function clientRequest(headers) {
+  return {
+    method: 'POST',
+    url: '/dsh-reasoning-effort/diagnose',
+    headers: { 'content-type': 'application/json' },
+    on: (name, callback) => { headers[name] = callback },
+  }
+}
+
+function recordingResponse() {
+  const response = {}
+  return {
+    response,
+    writer: {
+      writeHead: code => { response.code = code },
+      end: body => { response.body = body },
+    },
+  }
+}
+
+test('0.2.3 host shape relies on carrier admission instead of the removed fence', async () => {
+  // 0.2.3 removed connection.requestRejection; the WebServer admits the route
+  // through webServer.register({ auth: 'required' }) before the handler runs.
+  const route = await hostRoute({})
+  assert.equal(route.auth, 'required')
+  const handlers = {}
+  const { response, writer } = recordingResponse()
+  const pending = route.handler(clientRequest(handlers), writer)
+  handlers.data(Buffer.from(JSON.stringify({
+    type: 'client-request', rpcId: 'test', method: 'diagnose',
+    payload: { provider: 'custom', model: 'custom-model' },
+  })))
+  handlers.end()
+  await pending
+  assert.equal(response.code, 200)
+  assert.equal(JSON.parse(response.body).result.ok, true)
+})
+
+test('0.2.2 host shape still enforces the handler-side fence', async () => {
+  const route = await hostRoute({ requestRejection: () => 401 })
+  const { response, writer } = recordingResponse()
+  await route.handler(clientRequest({}), writer)
+  assert.equal(response.code, 401)
+  assert.equal(response.body, 'unauthorized')
+})
+
 function store(initial) {
   let value = initial
   const listeners = new Set()
