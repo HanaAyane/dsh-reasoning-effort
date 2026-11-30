@@ -345,13 +345,13 @@ ${runnerIds.map(id => `
 /* DSH pins root and detail menus to 240px (.settingsMenu) but sizes model and
    effort panes to their content. While the embedded pane is mounted, restore
    that native behaviour: the menu follows the pane's 312px design width plus
-   its own 8px padding and returns to 240px when the pane unmounts.
+   its own 8px padding and returns to 240px when the pane unmounts. The host
+   menu keeps its own 420px/viewport max-width; only the width pin is lifted.
    This intentionally overrides a host decision: if DSH renames
    data-model-menu or adds a stronger width rule, the override silently stops
    applying and the menu falls back to 240px, where the pane still fits. */
 [data-model-menu]:has(.re-native-pane) {
   width: fit-content;
-  max-width: min(420px, calc(100vw - 24px));
 }
 .re-native-pane {
   /* The host owns the menu surface: DSH 0.2.3 pins its model menu to 240px
@@ -370,10 +370,7 @@ ${runnerIds.map(id => `
   to { opacity: 1; transform: translateY(0); }
 }
 .re-native-effort {
-  box-sizing: border-box;
   width: 100%;
-  max-width: 100%;
-  min-width: 0;
   max-height: min(312px, calc(100vh - 144px));
   overflow: auto;
   overscroll-behavior: contain;
