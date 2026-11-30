@@ -771,4 +771,10 @@ test('embedded pane takes the host menu width instead of a fixed one', () => {
   assert.match(effort, /width: 100%;/u)
   assert.match(effort, /max-width: 100%;/u)
   assert.doesNotMatch(effort, /width: min\(/u)
+  // DSH pins root/detail menus to 240px; the pane must lift that pin while it
+  // is mounted so the menu can follow the 312px design width like the native
+  // effort pane does.
+  const menu = client.CSS.split('[data-model-menu]:has(.re-native-pane) {')[1]?.split('}')[0] ?? ''
+  assert.match(menu, /width: fit-content;/u)
+  assert.match(menu, /max-width: min\(420px, calc\(100vw - 24px\)\);/u)
 })
