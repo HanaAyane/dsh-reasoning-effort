@@ -91,17 +91,18 @@ interface HostWebServer {
   register(route: {
     readonly kind: 'prefix'
     readonly path: string
+    readonly auth?: 'required' | 'anonymous'
     readonly handler: (request: HostRouteRequest, response: HostRouteResponse) => void | Promise<void>
   }): () => void
 }
 
 /**
- * The Host/Origin and browser-session fence the `/api` transport applies. This
- * channel reads it from the connection service so it stays exactly as
- * unreachable as the rest of the Host API.
+ * The Host/Origin and browser-session fence the `/api` transport applies.
+ * DSH 0.2.3 removed this method from the connection service; the WebServer now
+ * admits routes before their handler runs, so the call is optional.
  */
 interface HostConnection {
-  requestRejection(request: HostRouteRequest): 401 | 403 | undefined
+  requestRejection?(request: HostRouteRequest): 401 | 403 | undefined
 }
 
 /** One guidance result handed to the browser half. */
@@ -441,10 +442,12 @@ export function apply(ctx: Context, config?: StoreShape): void {
   // only `credentials`, while `HostConnectionService.register` still reads
   // `owner.webServer` off its own context, so `rpc.handle` throws
   // `cannot get property "webServer" without inject` for EVERY caller — no
-  // inject declaration of ours can repair it. Registering the route here and
-  // asking the connection service for the same `requestRejection` fence keeps
-  // the channel exactly as reachable as the shared `/api` transport, and keeps
-  // the split working on builds where `rpc.handle` does register.
+  // inject declaration of ours can repair it. DSH 0.2.3 removed
+  // `connection.requestRejection` and moved the fence into the WebServer, which
+  // admits a route through `webServer.register({ auth })` before the handler
+  // runs. Declaring `auth: 'required'` (ignored by older Hosts) plus the
+  // optional fence call keeps the channel exactly as reachable as the shared
+  // `/api` transport on both sides of that change.
   ctx.inject(['connection', 'webServer'], (routeCtx) => {
     // `ctx.get` rather than the property proxy: both services are declared
     // above, so the callback only runs once they are active, and the global
@@ -456,8 +459,9 @@ export function apply(ctx: Context, config?: StoreShape): void {
     routeCtx.effect(() => webServer.register({
       kind: 'prefix',
       path: RPC_CHANNEL,
+      auth: 'required',
       handler: async (request, response) => {
-        const rejection = connection.requestRejection(request)
+        const rejection = connection.requestRejection?.(request)
         if (rejection !== undefined) {
           response.writeHead(rejection)
           response.end(rejection === 401 ? 'unauthorized' : 'forbidden')
