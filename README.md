@@ -23,7 +23,7 @@
 
 <img src="./assets/readme/runners-v1.webp" width="100%" alt="10 个跑步形象在深色和浅色主题下的滑块效果，按角色展示轨道和拖尾">
 
-从大肥鱼和冬装，到 GPT 龙娘、Claude 娘、Gemini 哈基咪、Grok 大小姐、Kimi 娘、GLM 小 Z 狐、千问娘和 MiniMax 海螺娘，每个形象都有 **16 帧**跑步动画。拖动时角色加速，轨道和拖尾随角色配色切换。
+从大肥鱼和冬装，到 GPT 龙娘、Claude 娘、Gemini 哈基咪、Grok 大小姐、Kimi 娘、GLM 小 Z 狐、Qwen 娘和 MiniMax 海螺娘，每个形象都有 **16 帧**跑步动画。拖动时角色加速，轨道和拖尾随角色配色切换。
 
 ## 安装与更新
 

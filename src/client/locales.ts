@@ -97,7 +97,7 @@ export const zh = {
   'settings.runner.grok': 'Grok大小姐',
   'settings.runner.kimi': 'Kimi娘',
   'settings.runner.glm': 'GLM小Z狐',
-  'settings.runner.qwen': '千问娘',
+  'settings.runner.qwen': 'Qwen 娘',
   'settings.runner.minimax': 'MiniMax海螺娘',
   'settings.enabled': '启用',
   'settings.disabled': '停用',

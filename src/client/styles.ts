@@ -78,9 +78,15 @@ ${runnerIds.map(id => `
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle at 18% 45%, color-mix(in srgb, var(--re-track-accent) 14%, transparent), transparent 24%),
-    linear-gradient(90deg, rgba(0, 0, 0, .28), transparent 42%, color-mix(in srgb, var(--re-track-accent) 14%, transparent));
+    radial-gradient(circle at 18% 45%, color-mix(in srgb, var(--re-track-accent) 18%, transparent), transparent 28%),
+    linear-gradient(90deg, rgba(0, 0, 0, .08), transparent 38%, color-mix(in srgb, var(--re-track-accent) 18%, transparent));
   pointer-events: none;
+}
+.re-effort[data-re-theme="gemini"] .re-effort-track::after {
+  background:
+    radial-gradient(circle at 18% 45%, rgba(251, 191, 36, .18), transparent 26%),
+    radial-gradient(circle at 44% 55%, rgba(16, 185, 129, .16), transparent 28%),
+    linear-gradient(90deg, rgba(255, 255, 255, .05), transparent 34%, rgba(66, 133, 244, .2) 65%, rgba(244, 63, 94, .18) 100%);
 }
 .re-effort-fx {
   position: absolute;
@@ -215,9 +221,6 @@ ${runnerIds.map(id => `
 .re-effort.is-dragging .re-effort-canvas {
   filter: saturate(1.45) brightness(1.28) contrast(1.06);
 }
-.re-effort[data-re-theme='gemini'].is-dragging .re-effort-canvas { filter: none; }
-.re-effort[data-re-theme='gemini'] .re-effort-flare { opacity: .35; }
-.re-effort[data-re-theme='gemini'].is-dragging .re-effort-flare { opacity: .7; }
 .re-effort.is-dragging .re-effort-flare {
   filter: blur(1.5px) saturate(1.6) brightness(1.42);
   transition: filter 140ms ease;
@@ -611,6 +614,9 @@ body:not([data-ds-dark-theme]) .re-effort-track::after {
   z-index: 1;
   background: linear-gradient(90deg, rgba(255,255,255,.48), transparent 34%,
     color-mix(in srgb, var(--re-track-accent) 9%, transparent));
+}
+body:not([data-ds-dark-theme]) .re-effort[data-re-theme="gemini"] .re-effort-track::after {
+  background: linear-gradient(90deg, rgba(255, 255, 255, .5), transparent 34%, rgba(130, 71, 229, .08));
 }
 body:not([data-ds-dark-theme]) .re-effort-canvas {
   opacity: .78;

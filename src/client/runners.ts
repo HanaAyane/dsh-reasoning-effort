@@ -67,27 +67,42 @@ function modelFamily(value: string | undefined): RunnerFamily | undefined {
   }
 }
 
+function matchModelFamily(
+  modelId?: string,
+  modelName?: string,
+  provider?: string,
+): RunnerFamily | undefined {
+  return modelFamily(modelId?.split('/').at(-1))
+    ?? modelFamily(modelId)
+    ?? modelFamily(modelName)
+    ?? providerFamilies.get(provider?.trim().toLowerCase() ?? '')
+}
+
 export function detectModelFamily(
   modelId?: string,
   modelName?: string,
   provider?: string,
 ): RunnerFamily {
-  return modelFamily(modelId?.split('/').at(-1))
-    ?? modelFamily(modelId)
-    ?? modelFamily(modelName)
-    ?? providerFamilies.get(provider?.trim().toLowerCase() ?? '')
-    ?? 'deepseek'
+  return matchModelFamily(modelId, modelName, provider) ?? 'deepseek'
 }
 
-export function sliderAppearance(preference: RunnerPreference, modelFamily: RunnerFamily) {
-  if (preference === 'off') return { family: modelFamily, runner: undefined }
-  const runner = preference === 'auto' ? modelFamily : preference
+export function detectModelRunner(
+  modelId?: string,
+  modelName?: string,
+  provider?: string,
+): RunnerId {
+  return matchModelFamily(modelId, modelName, provider) ?? 'deepseek-winter'
+}
+
+export function sliderAppearance(preference: RunnerPreference, modelRunner: RunnerId) {
+  if (preference === 'off') return { family: runnerSprites[modelRunner].family, runner: undefined }
+  const runner = preference === 'auto' ? modelRunner : preference
   return { family: runnerSprites[runner].family, runner }
 }
 
 export const RUNNER_STORAGE_KEY = 'dsh-reasoning-effort.chibi-thumb'
 export const RUNNER_SIZE_STORAGE_KEY = 'dsh-reasoning-effort.runner-size'
-export const RUNNER_SIZE = { min: 50, baseline: 50, max: 125, step: 5 } as const
+export const RUNNER_SIZE = { min: 50, baseline: 50, default: 100, max: 125, step: 5 } as const
 
 export function parseRunnerPreference(stored: string | null): RunnerPreference {
   if (stored === 'false' || stored === 'off') return 'off'
@@ -96,7 +111,7 @@ export function parseRunnerPreference(stored: string | null): RunnerPreference {
 }
 
 function normalizeRunnerSize(value: number): number {
-  if (!Number.isFinite(value)) return RUNNER_SIZE.baseline
+  if (!Number.isFinite(value)) return RUNNER_SIZE.default
   return Math.max(RUNNER_SIZE.min, Math.min(RUNNER_SIZE.max, Math.round(value / RUNNER_SIZE.step) * RUNNER_SIZE.step))
 }
 

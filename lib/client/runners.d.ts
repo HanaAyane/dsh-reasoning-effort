@@ -68,7 +68,8 @@ export declare const runnerIds: RunnerId[];
 export declare const RUNNER_LOOP_MS = 720;
 export declare const RUNNER_DRAG_LOOP_MS = 420;
 export declare function detectModelFamily(modelId?: string, modelName?: string, provider?: string): RunnerFamily;
-export declare function sliderAppearance(preference: RunnerPreference, modelFamily: RunnerFamily): {
+export declare function detectModelRunner(modelId?: string, modelName?: string, provider?: string): RunnerId;
+export declare function sliderAppearance(preference: RunnerPreference, modelRunner: RunnerId): {
     family: "deepseek" | "openai" | "claude" | "gemini" | "grok" | "kimi" | "glm" | "qwen" | "minimax";
     runner: undefined;
 } | {
@@ -80,6 +81,7 @@ export declare const RUNNER_SIZE_STORAGE_KEY = "dsh-reasoning-effort.runner-size
 export declare const RUNNER_SIZE: {
     readonly min: 50;
     readonly baseline: 50;
+    readonly default: 100;
     readonly max: 125;
     readonly step: 5;
 };

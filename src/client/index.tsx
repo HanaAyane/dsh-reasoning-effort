@@ -39,7 +39,7 @@ import { positionModelMenu } from './menu-position.js'
 import { wrapNativeSelector } from './native-selector.js'
 import {
   RUNNER_DRAG_LOOP_MS, RUNNER_LOOP_MS, RUNNER_SIZE, RUNNER_SIZE_STORAGE_KEY, RUNNER_STORAGE_KEY,
-  detectModelFamily, parseRunnerPreference, parseRunnerSize, runnerIds, runnerStore, sliderAppearance,
+  detectModelRunner, parseRunnerPreference, parseRunnerSize, runnerIds, runnerStore, sliderAppearance,
   type RunnerFamily, type RunnerId, type RunnerPreference,
 } from './runners.js'
 import { drawDragTrail, drawRunnerStreak, effectColor } from './runner-trail.js'
@@ -329,9 +329,9 @@ function drawRadiation(
   const isDark = document.body.hasAttribute('data-ds-dark-theme')
   const isGemini = family === 'gemini'
   const tint = family === 'deepseek' ? undefined : effectColor(family, isDark)
-  const waveTint = isGemini ? (isDark ? '126 143 224' : '89 108 183')
+  const waveTint = isGemini ? (isDark ? '172 198 255' : '89 108 183')
     : family === 'grok' ? (isDark ? '181 51 75' : '133 33 57') : tint
-  const waveOpacity = isGemini ? 0.22 : 1
+  const waveOpacity = isGemini ? (isDark ? 0.95 : 0.45) : 1
   const cell = 4
 
   context.clearRect(0, 0, width, height)
@@ -410,7 +410,7 @@ function drawRadiation(
     const length = 4 + (i % 4) * 4 + dragAmount * 6
     drawRunnerStreak(context, family, i, isDark, {
       start: particleX, end: particleX + length, y: particleY, height: i % 3 === 0 ? 2 : 1,
-      opacity: (0.42 + (i % 5) * 0.1) * (isGemini ? 0.25 + 0.35 * dragAmount : 1),
+      opacity: (0.42 + (i % 5) * 0.1) * (isGemini ? (isDark ? 1 : 0.72) : 1),
     })
   }
 
@@ -618,7 +618,7 @@ function EffortSlider({ directory, t, locked = false }: { directory: ModelDirect
   const [dragging, setDragging] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
   const runnerPreference = useSyncExternalStore(runnerStore.subscribe, runnerStore.getSnapshot)
-  const { family, runner } = sliderAppearance(runnerPreference, detectModelFamily(
+  const { family, runner } = sliderAppearance(runnerPreference, detectModelRunner(
     directoryState.current?.model, currentModel(directoryState)?.name, directoryState.current?.provider,
   ))
   const inputRef = useRef<HTMLInputElement>(null)
@@ -1353,10 +1353,10 @@ function RunnerSizeSetting({ t, disabled }: { t: ReasoningEffortTranslate; disab
   )
 }
 
-function EffortSliderPreview({ t, preference, modelFamily }: {
+function EffortSliderPreview({ t, preference, modelRunner }: {
   t: ReasoningEffortTranslate
   preference: RunnerPreference
-  modelFamily: RunnerFamily
+  modelRunner: RunnerId
 }) {
   const levels = [
     { id: 'low', name: t('level.low') },
@@ -1369,7 +1369,7 @@ function EffortSliderPreview({ t, preference, modelFamily }: {
   const pointer = useRef<number | null>(null)
   const hint = useId()
   const selectedIndex = clampIndex(value, count)
-  const { family, runner } = sliderAppearance(preference, modelFamily)
+  const { family, runner } = sliderAppearance(preference, modelRunner)
 
   const finishDrag = (pointerId?: number) => {
     if (pointer.current === null || (pointerId !== undefined && pointer.current !== pointerId)) return
@@ -1434,17 +1434,17 @@ function EffortSliderPreview({ t, preference, modelFamily }: {
 
 function ReasoningEffortSettings({ t, useSessions }: PropsLocale<typeof NS> & { useSessions: UseSessions }) {
   const preference = useSyncExternalStore(runnerStore.subscribe, runnerStore.getSnapshot)
-  const modelFamily = useSessions((state) => {
+  const modelRunner = useSessions((state) => {
     const active = Object.values(state.byId).find(session => (session.retainedBy.mainView ?? 0) > 0)
     const selection = active === undefined ? undefined : state.projectionsBySession[active.id]?.values.modelSelection?.next
-    return detectModelFamily(selection?.model, undefined, selection?.provider)
+    return detectModelRunner(selection?.model, undefined, selection?.provider)
   })
   const group = useId()
   const description = `${group}-description`
   return (
     <div className="re-settings-page">
       <ReasoningEffortSetting t={t} />
-      <EffortSliderPreview t={t} preference={preference} modelFamily={modelFamily} />
+      <EffortSliderPreview t={t} preference={preference} modelRunner={modelRunner} />
       <fieldset className="re-runner-picker" aria-describedby={description}>
         <legend>{t('settings.runner.title')}</legend>
         <p className="re-setting-description" id={description}>{t('settings.runner.description')}</p>

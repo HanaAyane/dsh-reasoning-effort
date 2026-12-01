@@ -32,7 +32,7 @@ const nativeAdapter = await compile('native-selector', 'src/client/native-select
 const effortSelection = await compile('effort-selection', 'src/client/effort-selection.ts')
 const client = await compile('client', 'src/client/index.tsx', `
 export { AdvancedModelSelect, NativeEffortPanel, CSS, drawRadiation, makeAdaptationService, wrapNativeSelector, enabledStore }
-export { detectModelFamily, parseRunnerPreference, parseRunnerSize } from './runners.js'
+export { detectModelFamily, detectModelRunner, parseRunnerPreference, parseRunnerSize, sliderAppearance } from './runners.js'
 `)
 
 async function diagnose(declaration, levels, model = 'custom-model') {
@@ -463,13 +463,21 @@ test('each detected family has its own track colors and sprite frame count', asy
   assert.equal(client.detectModelFamily('custom-model', undefined, 'moonshotai'), 'kimi')
   assert.equal(client.detectModelFamily('custom-model', undefined, 'xai'), 'grok')
   assert.equal(client.detectModelFamily('gptish-custom', undefined, 'openrouter'), 'deepseek')
+  assert.equal(client.detectModelRunner('deepseek-v4', undefined, 'openrouter'), 'deepseek')
+  assert.equal(client.detectModelRunner('gptish-custom', undefined, 'openrouter'), 'deepseek-winter')
+  assert.deepEqual(client.sliderAppearance('auto', client.detectModelRunner('gptish-custom', undefined, 'openrouter')), {
+    family: 'deepseek', runner: 'deepseek-winter',
+  })
+  assert.deepEqual(client.sliderAppearance('auto', client.detectModelRunner('deepseek-v4', undefined, 'openrouter')), {
+    family: 'deepseek', runner: 'deepseek',
+  })
   assert.equal(client.parseRunnerPreference(null), 'auto')
   assert.equal(client.parseRunnerPreference('true'), 'auto')
   assert.equal(client.parseRunnerPreference('false'), 'off')
   assert.equal(client.parseRunnerPreference('claude'), 'claude')
   assert.equal(client.parseRunnerPreference('deepseek-winter'), 'deepseek-winter')
-  assert.equal(client.parseRunnerSize(null), 50)
-  assert.equal(client.parseRunnerSize('invalid'), 50)
+  assert.equal(client.parseRunnerSize(null), 100)
+  assert.equal(client.parseRunnerSize('invalid'), 100)
   assert.equal(client.parseRunnerSize('25'), 50)
   assert.equal(client.parseRunnerSize('130'), 125)
   assert.equal(client.parseRunnerSize('73'), 75)
@@ -503,6 +511,12 @@ test('dragging paints a longer trail in the active theme behind the thumb', () =
     assert.match(light[0].colors[0][1], /192 72 21/u)
     assert.match(paint(true, 1, 'grok')[0].colors[0][1], /255 197 74/u)
     assert.match(paint(false, 1, 'grok')[0].colors[0][1], /198 130 21/u)
+    assert.match(paint(true, 1, 'gemini')[0].colors[0][1], /168 214 255/u)
+    assert.match(paint(true, 1, 'gemini')[1].colors[0][1], /222 174 255/u)
+    assert.match(paint(true, 1, 'kimi')[0].colors[0][1], /166 154 255/u)
+    assert.match(paint(true, 1, 'kimi')[1].colors[0][1], /255 218 128/u)
+    assert.match(paint(true, 1, 'qwen')[0].colors[0][1], /94 234 212/u)
+    assert.match(paint(true, 1, 'qwen')[1].colors[0][1], /167 139 250/u)
     assert.ok(paint(true, 0.5)[0].width < dark[0].width)
   } finally {
     if (previousDocument === undefined) delete globalThis.document
@@ -575,10 +589,10 @@ test('the settings preview shares the live theme and keeps its effort local', as
     assert.equal(slider()['data-re-runner'], 'claude')
     assert.equal(slider()['data-re-theme'], 'claude')
     assert.equal(preview()['data-re-theme'], 'claude')
-    assert.equal(sizeInput().props.value, 50)
+    assert.equal(sizeInput().props.value, 100)
     assert.equal(sizeInput().props.min, 50)
     assert.equal(sizeInput().props.step, 5)
-    assert.equal(preview().style['--re-runner-scale'], 1)
+    assert.equal(preview().style['--re-runner-scale'], 2)
     await choose('deepseek')
     assert.equal(preview()['data-re-runner'], 'deepseek')
     await choose('deepseek-winter')
@@ -646,7 +660,7 @@ test('the settings preview shares the live theme and keeps its effort local', as
     assert.equal(preview().style['--re-runner-scale'], 2.5)
   } finally {
     await choose('auto')
-    await act(async () => { sizeInput().props.onChange({ currentTarget: { value: '50' } }) })
+    await act(async () => { sizeInput().props.onChange({ currentTarget: { value: '100' } }) })
     await act(async () => { tree.unmount() })
     storage.delete('dsh-reasoning-effort.chibi-thumb')
     storage.delete('dsh-reasoning-effort.runner-size')
