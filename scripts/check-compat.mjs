@@ -35,24 +35,60 @@ export { AdvancedModelSelect, NativeEffortPanel, CSS, drawRadiation, makeAdaptat
 export { detectModelFamily, parseRunnerPreference, parseRunnerSize } from './runners.js'
 `)
 
-async function diagnose(declaration, levels, model = 'custom-model') {
+async function mountHost({ connection = {}, settings, llm } = {}) {
   let route
-  const entry = { id: model, ...(declaration === undefined ? {} : { reasoningEfforts: declaration }) }
   const services = {
-    settings: { describe: () => [{ ns: 'llm-pi-ai', user: { providers: { custom: { models: [entry] } } } }], prepareDocument: async () => '/example/cordis.yml' },
-    llm: { resolveModelInfo: async () => ({ reasoning: { efforts: levels.map(id => ({ id, name: id })) } }) },
-    connection: { requestRejection: () => undefined },
+    settings: settings ?? { describe: () => [], prepareDocument: async () => undefined },
+    llm: llm ?? { resolveModelInfo: async () => ({}) },
+    connection,
     webServer: { register: value => { route = value; return () => {} } },
   }
   const ctx = { get: name => services[name], inject: (_, callback) => callback(ctx), effect: callback => callback() }
   host.apply(ctx)
+  return route
+}
+
+function clientRequest(events, body) {
+  const request = {
+    method: 'POST',
+    url: '/dsh-reasoning-effort/diagnose',
+    headers: { 'content-type': 'application/json' },
+    on: (name, callback) => { events[name] = callback },
+  }
+  if (body !== undefined) {
+    queueMicrotask(() => {
+      events.data?.(Buffer.from(body))
+      events.end?.()
+    })
+  }
+  return request
+}
+
+function recordingResponse() {
+  const response = {}
+  return {
+    response,
+    writer: {
+      writeHead: code => { response.code = code },
+      end: body => { response.body = body },
+    },
+  }
+}
+
+async function diagnose(declaration, levels, model = 'custom-model') {
+  const entry = { id: model, ...(declaration === undefined ? {} : { reasoningEfforts: declaration }) }
+  const route = await mountHost({
+    connection: { requestRejection: () => undefined },
+    settings: { describe: () => [{ ns: 'llm-pi-ai', user: { providers: { custom: { models: [entry] } } } }], prepareDocument: async () => '/example/cordis.yml' },
+    llm: { resolveModelInfo: async () => ({ reasoning: { efforts: levels.map(id => ({ id, name: id })) } }) },
+  })
   const handlers = {}
   let response
-  const pending = route.handler({ method: 'POST', url: '/dsh-reasoning-effort/diagnose', headers: { 'content-type': 'application/json' }, on: (name, callback) => { handlers[name] = callback } }, {
+  const pending = route.handler(clientRequest(handlers, JSON.stringify({
+    type: 'client-request', rpcId: 'test', method: 'diagnose', payload: { provider: 'custom', model },
+  })), {
     writeHead: code => assert.equal(code, 200), end: body => { response = JSON.parse(body).result.value },
   })
-  handlers.data(Buffer.from(JSON.stringify({ type: 'client-request', rpcId: 'test', method: 'diagnose', payload: { provider: 'custom', model } })))
-  handlers.end()
   await pending
   return response
 }
@@ -65,6 +101,31 @@ test('custom level declarations are authoritative', async () => {
 })
 test('undeclared reasoning still offers optional guidance', async () => {
   assert.equal((await diagnose(undefined, [])).needsGuide, true)
+})
+
+test('0.2.3 host relies on carrier admission instead of the removed fence', async () => {
+  // DSH 0.2.3 removed connection.requestRejection; webServer.register({ auth })
+  // answers 401/403/503 before the handler runs, so the host half must not call
+  // the removed method unconditionally.
+  const route = await mountHost()
+  assert.equal(route.auth, 'required')
+  const handlers = {}
+  const { response, writer } = recordingResponse()
+  const pending = route.handler(clientRequest(handlers, JSON.stringify({
+    type: 'client-request', rpcId: 'test', method: 'diagnose',
+    payload: { provider: 'custom', model: 'custom-model' },
+  })), writer)
+  await pending
+  assert.equal(response.code, 200)
+  assert.equal(JSON.parse(response.body).result.ok, true)
+})
+
+test('0.2.2 host still enforces the handler-side fence', async () => {
+  const route = await mountHost({ connection: { requestRejection: () => 401 } })
+  const { response, writer } = recordingResponse()
+  await route.handler(clientRequest({}, ''), writer)
+  assert.equal(response.code, 401)
+  assert.equal(response.body, 'unauthorized')
 })
 
 function store(initial) {
