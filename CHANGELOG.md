@@ -2,6 +2,28 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.0.1-alpha.1] - 2026-12-03 (Preview)
+
+Preview release targeting DSH `0.2.3-alpha.x` (published under the npm `preview` dist-tag while `latest` remains on `1.0.0`).
+
+### Fixed
+
+- Keep the embedded reasoning pane unclipped inside DSH 0.2.3's 240px native model menu, widening while mounted and restoring host width on unmount ([PR #29](https://github.com/HanaAyane/dsh-reasoning-effort/pull/29)).
+- Declare `auth: 'required'` on `webServer.register` and call `connection.requestRejection?.(request)` optionally to survive DSH 0.2.3 removing `connection.requestRejection` while staying compatible with DSH <= 0.2.2 ([PR #29](https://github.com/HanaAyane/dsh-reasoning-effort/pull/29), [PR #32](https://github.com/HanaAyane/dsh-reasoning-effort/pull/32)).
+
+### Added
+
+- 2× supersampled white-core aerodynamic speed lines for non-winter runners and 60° hexagonal snowflake crystals for the winter outfit ([PR #31](https://github.com/HanaAyane/dsh-reasoning-effort/pull/31)).
+- A **Default DeepSeek runner** setting (Standard vs. Winter) in Settings; unmatched models fall back to the winter outfit in Follow-model mode ([PR #31](https://github.com/HanaAyane/dsh-reasoning-effort/pull/31)).
+
+### Changed
+
+- Brightened dark track themes across all nine model families, restored the quad-color Gemini rainbow with a softened light peak, and redesigned Kimi, GLM, Qwen, and MiniMax palettes and family particles ([PR #31](https://github.com/HanaAyane/dsh-reasoning-effort/pull/31)).
+- Updated the default runner size to `100%` and standardized the Chinese card label to `Qwen娘` ([PR #31](https://github.com/HanaAyane/dsh-reasoning-effort/pull/31)).
+- Removed per-frame `getBoundingClientRect()` layout reads in the slider animation loop and narrowed the Settings `useSessions` selector to return a primitive runner ID.
+
+Thanks to @AHauntingSpectre ([PR #29](https://github.com/HanaAyane/dsh-reasoning-effort/pull/29)), @Fish-under-sea ([PR #31](https://github.com/HanaAyane/dsh-reasoning-effort/pull/31)), and @240xu ([PR #32](https://github.com/HanaAyane/dsh-reasoning-effort/pull/32)).
+
 ## 1.0.0
 
 ### Added
