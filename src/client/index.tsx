@@ -38,11 +38,15 @@ import { CSS } from './styles.js'
 import { positionModelMenu } from './menu-position.js'
 import { wrapNativeSelector } from './native-selector.js'
 import {
-  RUNNER_DRAG_LOOP_MS, RUNNER_LOOP_MS, RUNNER_SIZE, RUNNER_SIZE_STORAGE_KEY, RUNNER_STORAGE_KEY,
-  detectModelFamily, parseRunnerPreference, parseRunnerSize, runnerIds, runnerStore, sliderAppearance,
-  type RunnerFamily, type RunnerId, type RunnerPreference,
+  DEEPSEEK_DEFAULT_STORAGE_KEY, RUNNER_DRAG_LOOP_MS, RUNNER_LOOP_MS, RUNNER_SIZE, RUNNER_SIZE_STORAGE_KEY,
+  RUNNER_STORAGE_KEY, detectModelRunner, parseDeepSeekDefaultRunner, parseRunnerPreference, parseRunnerSize,
+  runnerIds, runnerStore, sliderAppearance,
+  type DeepSeekDefaultRunner, type RunnerFamily, type RunnerId, type RunnerPreference,
 } from './runners.js'
-import { drawDragTrail, drawRunnerStreak, effectColor } from './runner-trail.js'
+import {
+  drawDragTrail, drawGlmFoxFireSparks, drawKimiLunarStars, drawMinimaxConchPearls, drawQwenCrystalPrisms,
+  drawRunnerStreak, drawRunningSpeedLinesOverlay, drawWinterSnowOverlay, drawWinterSnowflakeTrail, effectColor,
+} from './runner-trail.js'
 import {
   clampIndex,
   currentModel,
@@ -317,21 +321,23 @@ interface RadiationFrame {
   dragAmount: number
   family: RunnerFamily
   chibi: boolean
+  runner?: RunnerId
 }
 
 function drawRadiation(
   context: CanvasRenderingContext2D,
   width: number,
   height: number,
-  { progress, time, waveTime, particleDistance, dragAmount, family, chibi }: RadiationFrame,
+  { progress, time, waveTime, particleDistance, dragAmount, family, chibi, runner }: RadiationFrame,
 ): void {
   const origin = progress * width
   const isDark = document.body.hasAttribute('data-ds-dark-theme')
+  const isWinterSnowRunner = runner === 'deepseek-winter'
   const isGemini = family === 'gemini'
   const tint = family === 'deepseek' ? undefined : effectColor(family, isDark)
-  const waveTint = isGemini ? (isDark ? '126 143 224' : '89 108 183')
+  const waveTint = isGemini ? (isDark ? '172 198 255' : '89 108 183')
     : family === 'grok' ? (isDark ? '181 51 75' : '133 33 57') : tint
-  const waveOpacity = isGemini ? 0.22 : 1
+  const waveOpacity = isGemini ? (isDark ? 0.92 : 0.45) : 1
   const cell = 4
 
   context.clearRect(0, 0, width, height)
@@ -362,14 +368,15 @@ function drawRadiation(
 
     if (columnEnergy > 0.012) {
       const nearness = Math.max(0, 1 - distance / Math.max(1, width * 0.78))
+      // Pure ocean/ice blue channels for DeepSeek dark mode (zero violet drift)
       const red = isDark
-        ? Math.round(42 + 124 * nearness + 75 * wave)
+        ? Math.round(24 + 86 * nearness + 42 * wave)
         : Math.round(28 + 58 * nearness + 15 * wave)
       const green = isDark
-        ? Math.round(56 + 58 * nearness + 44 * crest)
+        ? Math.round(92 + 88 * nearness + 44 * crest)
         : Math.round(88 + 72 * nearness + 30 * crest)
       const blue = isDark
-        ? Math.round(175 + 72 * nearness + 8 * wave)
+        ? Math.round(196 + 56 * nearness)
         : Math.round(182 + 62 * nearness)
       const alpha = isDark
         ? Math.min(0.88, columnEnergy * 0.72)
@@ -389,45 +396,75 @@ function drawRadiation(
 
       const hot = Math.max(0, 1 - radial / 2.4)
       const red = isDark
-        ? Math.round(54 + 148 * hot + 42 * wave + 35 * crest)
+        ? Math.round(32 + 104 * hot + 28 * wave + 24 * crest)
         : Math.round(25 + 72 * hot + 12 * wave)
       const green = isDark
-        ? Math.round(68 + 78 * hot + 46 * crest)
+        ? Math.round(112 + 94 * hot + 36 * crest)
         : Math.round(98 + 72 * hot + 24 * crest)
       const blue = isDark
-        ? Math.round(186 + 64 * hot)
+        ? Math.round(204 + 51 * hot)
         : Math.round(194 + 56 * hot)
       context.fillStyle = `rgb(${waveTint ?? `${red} ${green} ${blue}`} / ${alpha * waveOpacity * (isDark ? 1 : 0.72)})`
       context.fillRect(x, y, cell - 1, cell - 1)
     }
   }
 
-  for (let i = 0; i < 14; i += 1) {
-    const travel = (particleDistance * (0.78 + (i % 5) * 0.09) + i * 23) % Math.max(30, origin + 64)
+  const streakCount = isWinterSnowRunner ? 8 : 16
+  for (let i = 0; i < streakCount; i += 1) {
+    const travel =
+      (particleDistance * (isWinterSnowRunner ? 0.62 : 0.9 + (i % 5) * 0.11) + i * 21) %
+      Math.max(30, origin + 68)
     const particleX = origin - travel
-    if (particleX < -24 || particleX > width + 16) continue
-    const particleY = 3 + ((i * 13 + Math.sin(time * 0.003 + i) * 5) % Math.max(7, height - 6))
-    const length = 4 + (i % 4) * 4 + dragAmount * 6
+    if (particleX < -36 || particleX > width + 16) continue
+    const particleY = 3 + ((i * 13 + Math.sin(time * 0.003 + i) * 4.5) % Math.max(7, height - 6))
+    const length = isWinterSnowRunner
+      ? 4 + (i % 3) * 3 + dragAmount * 5
+      : 14 + (i % 4) * 7 + dragAmount * 14
+    const baseOpacity = isWinterSnowRunner
+      ? 0.28 + (i % 4) * 0.07
+      : 0.56 + (i % 5) * 0.095
     drawRunnerStreak(context, family, i, isDark, {
-      start: particleX, end: particleX + length, y: particleY, height: i % 3 === 0 ? 2 : 1,
-      opacity: (0.42 + (i % 5) * 0.1) * (isGemini ? 0.25 + 0.35 * dragAmount : 1),
+      start: particleX,
+      end: particleX + length,
+      y: particleY,
+      height: !isWinterSnowRunner && i % 3 === 0 ? 2 : 1,
+      opacity: Math.min(0.98, baseOpacity * (isGemini ? (isDark ? 0.92 : 0.78) : 1)),
     })
   }
 
   const glow = context.createRadialGradient(origin, height / 2, 0, origin, height / 2, 24)
-  glow.addColorStop(0, isDark ? 'rgba(255,255,255,.82)' : 'rgba(255,255,255,.86)')
+  glow.addColorStop(0, isDark ? 'rgba(255,255,255,.86)' : 'rgba(255,255,255,.88)')
   glow.addColorStop(0.14, tint === undefined
-    ? (isDark ? 'rgba(183,190,255,.54)' : 'rgba(162,210,255,.48)') : `rgb(${tint} / .54)`)
+    ? (isDark ? 'rgba(154,210,255,.58)' : 'rgba(162,210,255,.48)') : `rgb(${tint} / .54)`)
   glow.addColorStop(0.44, tint === undefined
-    ? (isDark ? 'rgba(103,74,255,.28)' : 'rgba(37,112,207,.22)') : `rgb(${tint} / .28)`)
+    ? (isDark ? 'rgba(58,136,240,.3)' : 'rgba(37,112,207,.22)') : `rgb(${tint} / .28)`)
   glow.addColorStop(1, 'transparent')
   context.fillStyle = glow
   context.fillRect(origin - 26, 0, 52, height)
 
-  // The knob is clamped at the track ends. Anchor the brighter strokes behind it.
+  // Anchor the 5-row slipstream behind the clamped thumb; non-winter runners keep sprinting speed lines active.
   const thumbMargin = chibi ? 10 : 14
   const thumbX = Math.max(thumbMargin, Math.min(origin, width - thumbMargin))
-  drawDragTrail(context, family, isDark, thumbX - 8, height, particleDistance, dragAmount)
+  const slipstreamAmount = isWinterSnowRunner
+    ? dragAmount * 0.35
+    : chibi
+      ? Math.max(0.58, dragAmount)
+      : dragAmount
+  drawDragTrail(context, family, isDark, thumbX - 6, height, particleDistance, slipstreamAmount)
+
+  if (family === 'kimi') {
+    drawKimiLunarStars(context, width, height, origin, time, particleDistance, isDark)
+  } else if (family === 'glm') {
+    drawGlmFoxFireSparks(context, width, height, origin, time, particleDistance, isDark)
+  } else if (family === 'qwen') {
+    drawQwenCrystalPrisms(context, width, height, origin, time, particleDistance, isDark)
+  } else if (family === 'minimax') {
+    drawMinimaxConchPearls(context, width, height, origin, time, particleDistance, isDark)
+  }
+
+  if (isWinterSnowRunner) {
+    drawWinterSnowflakeTrail(context, width, height, origin, thumbX - 4, time, particleDistance, dragAmount, isDark)
+  }
   context.restore()
 }
 
@@ -465,19 +502,22 @@ function EffortSliderView({
   const count = levels.length
   const chibi = runner !== undefined
   const runnerSize = useSyncExternalStore(runnerStore.subscribe, runnerStore.getSize)
+  const runnerScale = chibi ? runnerSize / RUNNER_SIZE.baseline : 1
   const isTop = selectedIndex === count - 1
   const showThumb = selectedIndex >= 0
   const progress = showThumb ? value / (count - 1) : 0
   const style = { '--re-progress': `${progress * 100}%` } as CSSProperties
   const knobRef = useRef<HTMLSpanElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const radiationRef = useRef({ progress, dragging, family, chibi })
+  const speedCanvasRef = useRef<HTMLCanvasElement>(null)
+  const snowCanvasRef = useRef<HTMLCanvasElement>(null)
+  const radiationRef = useRef({ progress, dragging, family, chibi, runner, runnerScale })
   const redrawRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
-    radiationRef.current = { progress, dragging, family, chibi }
+    radiationRef.current = { progress, dragging, family, chibi, runner, runnerScale }
     redrawRef.current?.()
-  }, [progress, dragging, family, chibi])
+  }, [progress, dragging, family, chibi, runner, runnerScale])
 
   useLayoutEffect(() => {
     const knob = knobRef.current
@@ -503,6 +543,16 @@ function EffortSliderView({
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     let width = 1
     let height = 1
+    let speedWidth = 0
+    let speedHeight = 0
+    let speedPixelW = 0
+    let speedPixelH = 0
+    let lastSpeedCanvas: HTMLCanvasElement | null = null
+    let snowWidth = 0
+    let snowHeight = 0
+    let snowPixelW = 0
+    let snowPixelH = 0
+    let lastSnowCanvas: HTMLCanvasElement | null = null
     let frame = 0
     let lastDraw = performance.now()
     let time = 0
@@ -518,6 +568,10 @@ function EffortSliderView({
       canvas.width = Math.max(1, Math.round(width * ratio))
       canvas.height = Math.max(1, Math.round(height * ratio))
       context.setTransform(ratio, 0, 0, ratio, 0, 0)
+      speedPixelW = 0
+      speedPixelH = 0
+      snowPixelW = 0
+      snowPixelH = 0
     }
 
     const draw = () => {
@@ -525,15 +579,93 @@ function EffortSliderView({
       // Bound the step after suspension and preserve the phase when speed changes.
       const elapsed = reducedMotion.matches ? 0 : Math.min(now - lastDraw, 50)
       lastDraw = now
-      const { progress, dragging, family, chibi } = radiationRef.current
+      const { progress, dragging, family, chibi, runner: activeRunner, runnerScale: scale } = radiationRef.current
       const change = dragging ? elapsed / 75 : -elapsed / 220
       const nextDragAmount = reducedMotion.matches ? 0 : Math.max(0, Math.min(1, dragAmount + change))
       const averageDragAmount = (dragAmount + nextDragAmount) / 2
       time += elapsed
-      waveTime += elapsed * (1 + 1.8 * averageDragAmount)
-      particleDistance += elapsed * (0.065 + 0.095 * averageDragAmount)
+      waveTime += elapsed * (1.16 + 2.0 * averageDragAmount)
+      particleDistance += elapsed * (0.092 + 0.12 * averageDragAmount)
       dragAmount = nextDragAmount
-      drawRadiation(context, width, height, { progress, time, waveTime, particleDistance, dragAmount, family, chibi })
+      const isDark = document.body.hasAttribute('data-ds-dark-theme')
+      drawRadiation(context, width, height, {
+        progress, time, waveTime, particleDistance, dragAmount, family, chibi, runner: activeRunner,
+      })
+
+      const origin = progress * width
+      const thumbMargin = chibi ? 10 : 14
+      const anchorX = Math.max(thumbMargin, Math.min(origin, width - thumbMargin))
+      const baseDpr = window.devicePixelRatio || 1
+      const superDpr = Math.max(2, Math.min(baseDpr, 3))
+
+      const speedCanvas = speedCanvasRef.current
+      if (activeRunner !== undefined && activeRunner !== 'deepseek-winter' && speedCanvas !== null) {
+        const speedCtx = speedCanvas.getContext('2d')
+        if (speedCtx !== null) {
+          const spBounds = speedCanvas.getBoundingClientRect()
+          const nextSw = Math.max(1, spBounds.width || width)
+          const nextSh = Math.max(1, spBounds.height || height)
+          const nextPw = Math.max(1, Math.round(nextSw * superDpr))
+          const nextPh = Math.max(1, Math.round(nextSh * superDpr))
+          if (speedCanvas !== lastSpeedCanvas || nextPw !== speedPixelW || nextPh !== speedPixelH) {
+            lastSpeedCanvas = speedCanvas
+            speedWidth = nextSw
+            speedHeight = nextSh
+            speedPixelW = nextPw
+            speedPixelH = nextPh
+            speedCanvas.width = nextPw
+            speedCanvas.height = nextPh
+            speedCtx.setTransform(superDpr, 0, 0, superDpr, 0, 0)
+          }
+          drawRunningSpeedLinesOverlay(
+            speedCtx,
+            speedWidth,
+            speedHeight,
+            origin,
+            anchorX,
+            family,
+            time,
+            particleDistance,
+            dragAmount,
+            isDark,
+            scale,
+          )
+        }
+      }
+
+      const snowCanvas = snowCanvasRef.current
+      if (activeRunner === 'deepseek-winter' && snowCanvas !== null) {
+        const snowCtx = snowCanvas.getContext('2d')
+        if (snowCtx !== null) {
+          const sBounds = snowCanvas.getBoundingClientRect()
+          const nextSw = Math.max(1, sBounds.width || width + 12)
+          const nextSh = Math.max(1, sBounds.height || height + 28)
+          const nextPw = Math.max(1, Math.round(nextSw * superDpr))
+          const nextPh = Math.max(1, Math.round(nextSh * superDpr))
+          if (snowCanvas !== lastSnowCanvas || nextPw !== snowPixelW || nextPh !== snowPixelH) {
+            lastSnowCanvas = snowCanvas
+            snowWidth = nextSw
+            snowHeight = nextSh
+            snowPixelW = nextPw
+            snowPixelH = nextPh
+            snowCanvas.width = nextPw
+            snowCanvas.height = nextPh
+            snowCtx.setTransform(superDpr, 0, 0, superDpr, 0, 0)
+          }
+          const padX = Math.max(0, (snowWidth - width) / 2)
+          drawWinterSnowOverlay(
+            snowCtx,
+            snowWidth,
+            snowHeight,
+            origin + padX,
+            anchorX + padX,
+            time,
+            particleDistance,
+            dragAmount,
+            isDark,
+          )
+        }
+      }
     }
 
     const loop = () => {
@@ -576,7 +708,7 @@ function EffortSliderView({
       className={`re-effort${chibi ? ' is-chibi' : ''}${dragging ? ' is-dragging' : ''}${error === null ? '' : ' is-error'}`}
       data-re-theme={family}
       data-re-runner={runner}
-      style={chibi ? { '--re-runner-scale': runnerSize / RUNNER_SIZE.baseline } as CSSProperties : undefined}
+      style={chibi ? { '--re-runner-scale': runnerScale } as CSSProperties : undefined}
       title={title}
     >
       <div
@@ -587,8 +719,14 @@ function EffortSliderView({
         <div className="re-effort-track" aria-hidden="true" />
         <div className="re-effort-fx" aria-hidden="true" hidden={!showThumb}>
           <canvas ref={canvasRef} className="re-effort-canvas" />
+          {runner !== undefined && runner !== 'deepseek-winter' ? (
+            <canvas ref={speedCanvasRef} className="re-effort-speed-canvas" aria-hidden="true" />
+          ) : null}
           <span className="re-effort-flare" />
         </div>
+        {showThumb && runner === 'deepseek-winter' ? (
+          <canvas ref={snowCanvasRef} className="re-effort-snow-canvas" aria-hidden="true" />
+        ) : null}
         <input {...input}
           className="re-effort-input" type="range" min={0} max={count - 1} step={0.01}
           value={value} aria-valuetext={effortName} />
@@ -618,8 +756,9 @@ function EffortSlider({ directory, t, locked = false }: { directory: ModelDirect
   const [dragging, setDragging] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
   const runnerPreference = useSyncExternalStore(runnerStore.subscribe, runnerStore.getSnapshot)
-  const { family, runner } = sliderAppearance(runnerPreference, detectModelFamily(
-    directoryState.current?.model, currentModel(directoryState)?.name, directoryState.current?.provider,
+  const deepseekDefault = useSyncExternalStore(runnerStore.subscribe, runnerStore.getDeepSeekDefault)
+  const { family, runner } = sliderAppearance(runnerPreference, detectModelRunner(
+    directoryState.current?.model, currentModel(directoryState)?.name, directoryState.current?.provider, deepseekDefault,
   ))
   const inputRef = useRef<HTMLInputElement>(null)
   const committedRef = useRef(directoryState.current?.reasoningEffort)
@@ -1353,10 +1492,10 @@ function RunnerSizeSetting({ t, disabled }: { t: ReasoningEffortTranslate; disab
   )
 }
 
-function EffortSliderPreview({ t, preference, modelFamily }: {
+function EffortSliderPreview({ t, preference, modelRunner }: {
   t: ReasoningEffortTranslate
   preference: RunnerPreference
-  modelFamily: RunnerFamily
+  modelRunner: RunnerId
 }) {
   const levels = [
     { id: 'low', name: t('level.low') },
@@ -1369,7 +1508,7 @@ function EffortSliderPreview({ t, preference, modelFamily }: {
   const pointer = useRef<number | null>(null)
   const hint = useId()
   const selectedIndex = clampIndex(value, count)
-  const { family, runner } = sliderAppearance(preference, modelFamily)
+  const { family, runner } = sliderAppearance(preference, modelRunner)
 
   const finishDrag = (pointerId?: number) => {
     if (pointer.current === null || (pointerId !== undefined && pointer.current !== pointerId)) return
@@ -1432,35 +1571,102 @@ function EffortSliderPreview({ t, preference, modelFamily }: {
   )
 }
 
+function DeepSeekDefaultSetting({
+  t,
+  active,
+  value,
+}: {
+  t: ReasoningEffortTranslate
+  active: boolean
+  value: DeepSeekDefaultRunner
+}) {
+  const titleId = useId()
+  const descId = useId()
+  const options: readonly { id: DeepSeekDefaultRunner; label: string }[] = [
+    { id: 'deepseek', label: t('settings.deepseekDefault.standard') },
+    { id: 'deepseek-winter', label: t('settings.deepseekDefault.winter') },
+  ]
+  return (
+    <div className={`re-deepseek-default ${active ? 'is-active' : 'is-standby'}`}>
+      <div className="re-deepseek-default-copy">
+        <div className="re-deepseek-default-head">
+          <span className="re-deepseek-default-title" id={titleId}>{t('settings.deepseekDefault.title')}</span>
+          <span className="re-deepseek-default-tag">
+            {t(active ? 'settings.deepseekDefault.active' : 'settings.deepseekDefault.standby')}
+          </span>
+        </div>
+        <div className="re-setting-description" id={descId}>{t('settings.deepseekDefault.description')}</div>
+      </div>
+      <div
+        className="re-deepseek-default-pills"
+        role="radiogroup"
+        aria-labelledby={titleId}
+        aria-describedby={descId}
+      >
+        {options.map(option => {
+          const checked = value === option.id
+          return (
+            <button
+              key={option.id}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              data-re-deepseek-default={option.id}
+              className="re-deepseek-default-pill"
+              onClick={() => runnerStore.setDeepSeekDefault(option.id)}
+            >
+              {option.label}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function ReasoningEffortSettings({ t, useSessions }: PropsLocale<typeof NS> & { useSessions: UseSessions }) {
   const preference = useSyncExternalStore(runnerStore.subscribe, runnerStore.getSnapshot)
-  const modelFamily = useSessions((state) => {
+  const deepseekDefault = useSyncExternalStore(runnerStore.subscribe, runnerStore.getDeepSeekDefault)
+  const modelSelection = useSessions((state) => {
     const active = Object.values(state.byId).find(session => (session.retainedBy.mainView ?? 0) > 0)
-    const selection = active === undefined ? undefined : state.projectionsBySession[active.id]?.values.modelSelection?.next
-    return detectModelFamily(selection?.model, undefined, selection?.provider)
+    return active === undefined ? undefined : state.projectionsBySession[active.id]?.values.modelSelection?.next
   })
+  const modelRunner = detectModelRunner(modelSelection?.model, undefined, modelSelection?.provider, deepseekDefault)
   const group = useId()
   const description = `${group}-description`
+  const isFollowModel = preference === 'auto'
   return (
     <div className="re-settings-page">
       <ReasoningEffortSetting t={t} />
-      <EffortSliderPreview t={t} preference={preference} modelFamily={modelFamily} />
+      <EffortSliderPreview t={t} preference={preference} modelRunner={modelRunner} />
       <fieldset className="re-runner-picker" aria-describedby={description}>
         <legend>{t('settings.runner.title')}</legend>
         <p className="re-setting-description" id={description}>{t('settings.runner.description')}</p>
+        <DeepSeekDefaultSetting t={t} active={isFollowModel} value={deepseekDefault} />
         <div className="re-runner-grid">
-          {(['auto', 'off', ...runnerIds] as const).map(choice => (
-            <label key={choice} className="re-runner-option">
-              <input type="radio" name={group} value={choice}
-                checked={preference === choice} onChange={() => runnerStore.set(choice)} />
-              <span className="re-runner-option-body">
-                {choice !== 'auto' && choice !== 'off' && (
-                  <span className="re-runner-preview" data-re-runner={choice} aria-hidden="true" />
-                )}
-                <span>{t(`settings.runner.${choice}`)}</span>
-              </span>
-            </label>
-          ))}
+          {(['auto', 'off', ...runnerIds] as const).map(choice => {
+            const showDefaultBadge =
+              isFollowModel &&
+              (choice === 'deepseek' || choice === 'deepseek-winter') &&
+              choice === deepseekDefault
+            return (
+              <label key={choice} className="re-runner-option">
+                <input type="radio" name={group} value={choice}
+                  checked={preference === choice} onChange={() => runnerStore.set(choice)} />
+                <span className="re-runner-option-body">
+                  {showDefaultBadge ? (
+                    <span className="re-runner-default-badge" data-re-deepseek-default-badge={choice}>
+                      {t('settings.deepseekDefault.badge')}
+                    </span>
+                  ) : null}
+                  {choice !== 'auto' && choice !== 'off' && (
+                    <span className="re-runner-preview" data-re-runner={choice} aria-hidden="true" />
+                  )}
+                  <span>{t(`settings.runner.${choice}`)}</span>
+                </span>
+              </label>
+            )
+          })}
         </div>
       </fieldset>
     </div>
@@ -1504,6 +1710,9 @@ export function apply(ctx: ClientContext) {
       }
       if (event.key === RUNNER_SIZE_STORAGE_KEY || event.key === null) {
         runnerStore.setSize(parseRunnerSize(event.newValue), false)
+      }
+      if (event.key === DEEPSEEK_DEFAULT_STORAGE_KEY || event.key === null) {
+        runnerStore.setDeepSeekDefault(parseDeepSeekDefaultRunner(event.newValue), false)
       }
     }
     window.addEventListener('storage', syncStorage)
