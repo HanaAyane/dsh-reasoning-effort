@@ -1,6 +1,6 @@
 {
   "name": "@ayanehana/dsh-reasoning-effort",
-  "version": "1.0.0",
+  "version": "1.0.1-alpha.1",
   "icon": "assets/icon.png",
   "description": "A reasoning-effort slider for DeepSeek Harness with model-defined levels, character themes, and a live settings preview.",
   "keywords": [
