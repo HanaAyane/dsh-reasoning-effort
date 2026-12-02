@@ -32,7 +32,9 @@ const nativeAdapter = await compile('native-selector', 'src/client/native-select
 const effortSelection = await compile('effort-selection', 'src/client/effort-selection.ts')
 const client = await compile('client', 'src/client/index.tsx', `
 export { AdvancedModelSelect, NativeEffortPanel, CSS, drawRadiation, makeAdaptationService, wrapNativeSelector, enabledStore }
-export { detectModelFamily, parseRunnerPreference, parseRunnerSize } from './runners.js'
+export { detectModelFamily, detectModelRunner, parseDeepSeekDefaultRunner, parseRunnerPreference, parseRunnerSize, runnerStore, sliderAppearance } from './runners.js'
+export { drawRunningSpeedLinesOverlay, drawWinterSnowOverlay, drawWinterSnowflakeTrail, effectColor } from './runner-trail.js'
+export { zh, en } from './locales.js'
 `)
 
 async function mountHost({ connection = {}, settings, llm } = {}) {
@@ -522,47 +524,145 @@ test('each detected family has its own track colors and sprite frame count', asy
   assert.equal(client.detectModelFamily('custom-model', undefined, 'moonshotai'), 'kimi')
   assert.equal(client.detectModelFamily('custom-model', undefined, 'xai'), 'grok')
   assert.equal(client.detectModelFamily('gptish-custom', undefined, 'openrouter'), 'deepseek')
+  assert.equal(client.detectModelRunner('deepseek-v4', undefined, 'openrouter'), 'deepseek')
+  assert.equal(client.detectModelRunner('deepseek-v4', undefined, 'openrouter', 'deepseek-winter'), 'deepseek-winter')
+  for (const unadapted of ['hy4', 'mimo', 'seed', 'llama-3.3', 'gptish-custom']) {
+    assert.equal(client.detectModelRunner(unadapted, undefined, 'openrouter'), 'deepseek-winter', `${unadapted} falls back to winter`)
+    assert.equal(client.detectModelRunner(unadapted, undefined, 'deepseek-harness'), 'deepseek-winter', `${unadapted} on gateway falls back to winter`)
+    assert.equal(client.detectModelRunner(unadapted, undefined, 'openrouter', 'deepseek'), 'deepseek-winter', `${unadapted} ignores standard DeepSeek default`)
+  }
+  assert.deepEqual(client.sliderAppearance('auto', client.detectModelRunner('gptish-custom', undefined, 'openrouter')), {
+    family: 'deepseek', runner: 'deepseek-winter',
+  })
+  assert.deepEqual(client.sliderAppearance('auto', client.detectModelRunner('deepseek-v4', undefined, 'openrouter')), {
+    family: 'deepseek', runner: 'deepseek',
+  })
+  assert.deepEqual(client.sliderAppearance('auto', client.detectModelRunner('deepseek-v4', undefined, 'openrouter', 'deepseek-winter')), {
+    family: 'deepseek', runner: 'deepseek-winter',
+  })
+  assert.equal(client.parseDeepSeekDefaultRunner(null), 'deepseek')
+  assert.equal(client.parseDeepSeekDefaultRunner('deepseek'), 'deepseek')
+  assert.equal(client.parseDeepSeekDefaultRunner('deepseek-winter'), 'deepseek-winter')
+  assert.equal(client.parseDeepSeekDefaultRunner('winter'), 'deepseek-winter')
+  assert.equal(client.parseDeepSeekDefaultRunner('invalid'), 'deepseek')
   assert.equal(client.parseRunnerPreference(null), 'auto')
   assert.equal(client.parseRunnerPreference('true'), 'auto')
   assert.equal(client.parseRunnerPreference('false'), 'off')
   assert.equal(client.parseRunnerPreference('claude'), 'claude')
   assert.equal(client.parseRunnerPreference('deepseek-winter'), 'deepseek-winter')
-  assert.equal(client.parseRunnerSize(null), 50)
-  assert.equal(client.parseRunnerSize('invalid'), 50)
+  assert.equal(client.parseRunnerSize(null), 100)
+  assert.equal(client.parseRunnerSize('invalid'), 100)
   assert.equal(client.parseRunnerSize('25'), 50)
   assert.equal(client.parseRunnerSize('130'), 125)
   assert.equal(client.parseRunnerSize('73'), 75)
+
+  // Verify pure ocean-blue DeepSeek dark track (zero violet drift), softened light Gemini peak,
+  // and translucent light fill/peak tracks for GLM & MiniMax plus redesigned Kimi & Qwen palettes.
+  const blockOf = family => client.CSS.split(`.re-effort[data-re-theme="${family}"] {`)[1]?.split('}')[0] ?? ''
+  const deepseekBlock = blockOf('deepseek')
+  assert.match(deepseekBlock, /--re-track-dark: linear-gradient\(100deg, #0a223b 0%, #113761 25%, #1a5794 52%, #287ecc 78%, #4fa8f7 100%\);/u)
+  assert.match(deepseekBlock, /--re-track-accent: #7ec0ff;/u)
+  assert.doesNotMatch(deepseekBlock, /#7449c7|#8879ff/u)
+  assert.match(blockOf('gemini'), /--re-track-peak: linear-gradient\(90deg, #fff 0%, #fde09b 15%, #86e3b6 35%, #84c2fa 55%, #b59df7 78%, #f594b5 100%\);/u)
+  assert.match(blockOf('kimi'), /--re-track-dark: linear-gradient\(100deg, #332408 0%, #523b0d 25%, #7d5913 52%, #b5821b 78%, #ebc034 100%\);/u)
+  assert.match(blockOf('glm'), /--re-track-fill: linear-gradient\(90deg, #fff 0%, #dcfce8 22%, #86efad 56%, #20c462 84%, #12803e 100%\);/u)
+  assert.match(blockOf('glm'), /--re-track-peak: linear-gradient\(90deg, #fff 0%, #c2fad8 20%, #5ce390 52%, #14ab52 82%, #0c6932 100%\);/u)
+  assert.match(blockOf('qwen'), /--re-track-dark: linear-gradient\(100deg, #06272e 0%, #0a424d 25%, #0e6675 52%, #1496ab 78%, #28d1eb 100%\);/u)
+  assert.match(blockOf('minimax'), /--re-track-fill: linear-gradient\(90deg, #fff 0%, #ffe2f2 22%, #ffa8d8 56%, #ee469f 84%, #b8166c 100%\);/u)
+  assert.match(blockOf('minimax'), /--re-track-peak: linear-gradient\(90deg, #fff 0%, #ffcce9 20%, #fa80c3 52%, #db2a89 82%, #990e58 100%\);/u)
+
+  // Verify locale Qwen label (no space in UI card) and README copy (spaced Qwen + 100% default size).
+  assert.equal(client.zh['settings.runner.qwen'], 'Qwen娘')
+  const readmeZh = await readFile(resolve(root, 'README.md'), 'utf8')
+  const readmeEn = await readFile(resolve(root, 'README.en.md'), 'utf8')
+  assert.match(readmeZh, /Qwen 娘/u)
+  assert.match(readmeZh, /100% 对应默认尺寸/u)
+  assert.doesNotMatch(readmeZh, /50% 对应默认尺寸/u)
+  assert.match(readmeEn, /with 100% as the default/u)
+  assert.doesNotMatch(readmeEn, /with 50% as the default/u)
 })
 
 test('dragging paints a longer trail in the active theme behind the thumb', () => {
   const previousDocument = globalThis.document
   const frame = { progress: 0.75, time: 100, waveTime: 200, particleDistance: 30, dragAmount: 1, family: 'claude', chibi: true }
-  const paint = (isDark, dragAmount, family = frame.family) => {
+  const paint = (isDark, dragAmount, family = frame.family, overrides = {}) => {
     const strokes = []
+    const fills = []
     globalThis.document = { body: { hasAttribute: () => isDark } }
     const gradient = () => ({ stops: [], addColorStop(at, color) { this.stops.push([at, color]) } })
     const context = {
       clearRect() {}, save() {}, beginPath() {}, rect() {}, clip() {}, restore() {},
       createLinearGradient: gradient, createRadialGradient: gradient,
       fillRect(x, y, width, height) {
-        if (width > 28 && height <= 3) strokes.push({ end: x + width, width, colors: this.fillStyle.stops })
+        if (typeof this.fillStyle === 'string') fills.push(this.fillStyle)
+        if (width > 50 && height <= 3 && this.fillStyle?.stops) {
+          strokes.push({ end: x + width, width, colors: this.fillStyle.stops })
+        }
       },
     }
-    client.drawRadiation(context, 240, 30, { ...frame, dragAmount, family })
-    return strokes
+    client.drawRadiation(context, 240, 30, { ...frame, dragAmount, family, ...overrides })
+    return { strokes, fills }
   }
   try {
-    assert.deepEqual(paint(true, 0), [])
-    const dark = paint(true, 1)
-    const light = paint(false, 1)
-    assert.equal(dark[0].width, 90)
-    assert.equal(dark[0].end, 172)
-    assert.ok(dark.every(stroke => stroke.end <= 172))
+    // Plain orb mode paints zero drag-trail strokes at rest; sprinting runner keeps ambient slipstream.
+    assert.deepEqual(paint(true, 0, 'claude', { chibi: false }).strokes, [])
+    const idleRunner = paint(true, 0, 'claude', { chibi: true }).strokes
+    assert.ok(idleRunner.length >= 1)
+    const dark = paint(true, 1).strokes
+    const light = paint(false, 1).strokes
+    assert.equal(dark[0].width, 102)
+    assert.equal(dark[0].end, 174)
+    assert.ok(dark.every(stroke => stroke.end <= 174))
+    assert.ok(idleRunner[0].width < dark[0].width)
     assert.match(dark[0].colors[0][1], /255 143 73/u)
     assert.match(light[0].colors[0][1], /192 72 21/u)
-    assert.match(paint(true, 1, 'grok')[0].colors[0][1], /255 197 74/u)
-    assert.match(paint(false, 1, 'grok')[0].colors[0][1], /198 130 21/u)
-    assert.ok(paint(true, 0.5)[0].width < dark[0].width)
+    // Pure ocean-blue DeepSeek dark radiation & streaks (never purple: green > red, blue > green)
+    const deepseekDark = paint(true, 1, 'deepseek', { runner: 'deepseek' })
+    assert.match(deepseekDark.strokes[0].colors[0][1], /92 168 255/u)
+    assert.ok(deepseekDark.fills.some(fill => {
+      const m = fill.match(/^rgb\((\d+) (\d+) (\d+) \//u)
+      return m !== null && Number(m[2]) > Number(m[1]) && Number(m[3]) > Number(m[2])
+    }))
+    assert.match(paint(true, 1, 'grok').strokes[0].colors[0][1], /255 197 74/u)
+    assert.match(paint(false, 1, 'grok').strokes[0].colors[0][1], /198 130 21/u)
+    assert.match(paint(true, 1, 'gemini').strokes[0].colors[0][1], /168 214 255/u)
+    assert.match(paint(true, 1, 'gemini').strokes[1].colors[0][1], /222 174 255/u)
+    // Four redesigned Chinese AI heroine palettes (Kimi lunar gold, GLM emerald jade, Qwen electric aqua, MiniMax sakura pearl)
+    assert.match(paint(true, 1, 'kimi').strokes[0].colors[0][1], /255 218 96/u)
+    assert.match(paint(true, 1, 'kimi').strokes[1].colors[0][1], /255 246 196/u)
+    assert.match(paint(true, 1, 'glm').strokes[0].colors[0][1], /74 238 140/u)
+    assert.match(paint(false, 1, 'glm').strokes[0].colors[0][1], /16 128 62/u)
+    assert.match(paint(true, 1, 'qwen').strokes[0].colors[0][1], /46 232 246/u)
+    assert.match(paint(true, 1, 'qwen').strokes[1].colors[0][1], /196 252 255/u)
+    assert.match(paint(true, 1, 'minimax').strokes[0].colors[0][1], /255 118 196/u)
+    assert.match(paint(false, 1, 'minimax').strokes[0].colors[0][1], /186 24 108/u)
+    assert.ok(paint(true, 0.7).strokes[0].width < dark[0].width)
+
+    // Dedicated supersampled overlays: non-winter white-core sonic speed beams + winter 6-fold hexagonal snowflakes
+    const speedRects = []
+    const speedGrad = () => ({ stops: [], addColorStop(at, color) { this.stops.push([at, color]) } })
+    const speedCtx = {
+      clearRect() {}, save() {}, beginPath() {}, rect() {}, clip() {}, restore() {},
+      createLinearGradient: speedGrad,
+      fillRect(x, y, w, h) { speedRects.push({ x, y, w, h, stops: this.fillStyle?.stops ?? [] }) },
+    }
+    const speedCount = client.drawRunningSpeedLinesOverlay(speedCtx, 240, 30, 180, 180, 'deepseek', 1200, 110, 0, true, 2)
+    assert.ok(speedCount >= 6, 'non-winter speed lines overlay draws slipstream beams and dashes')
+    assert.ok(speedRects.some(r => r.stops.some(([, c]) => c.includes('255 255 255'))), 'speed overlay includes pure-white sonic core')
+
+    for (const darkMode of [true, false]) {
+      let strokesCount = 0
+      let lineCount = 0
+      const snowCtx = {
+        clearRect() {}, save() {}, restore() {}, translate() {}, rotate() {},
+        beginPath() {}, closePath() {}, moveTo() {}, lineTo() { lineCount += 1 },
+        stroke() { strokesCount += 1 }, fill() {}, fillRect() {},
+      }
+      const crystalCount = client.drawWinterSnowOverlay(snowCtx, 252, 58, 186, 186, 1200, 110, 0.5, darkMode)
+      assert.ok(crystalCount >= 8, `winter snow overlay paints 6-fold hexagonal crystals (dark=${darkMode})`)
+      assert.ok(strokesCount >= crystalCount * 2, 'each crystal strokes silhouette and crisp veins')
+      assert.ok(lineCount >= crystalCount * 12, 'each crystal traces 6 arms with 60-degree V-branches')
+    }
   } finally {
     if (previousDocument === undefined) delete globalThis.document
     else globalThis.document = previousDocument
@@ -634,10 +734,10 @@ test('the settings preview shares the live theme and keeps its effort local', as
     assert.equal(slider()['data-re-runner'], 'claude')
     assert.equal(slider()['data-re-theme'], 'claude')
     assert.equal(preview()['data-re-theme'], 'claude')
-    assert.equal(sizeInput().props.value, 50)
+    assert.equal(sizeInput().props.value, 100)
     assert.equal(sizeInput().props.min, 50)
     assert.equal(sizeInput().props.step, 5)
-    assert.equal(preview().style['--re-runner-scale'], 1)
+    assert.equal(preview().style['--re-runner-scale'], 2)
     await choose('deepseek')
     assert.equal(preview()['data-re-runner'], 'deepseek')
     await choose('deepseek-winter')
@@ -703,12 +803,59 @@ test('the settings preview shares the live theme and keeps its effort local', as
     assert.equal(slider()['data-re-theme'], 'grok')
     assert.equal(preview()['data-re-runner'], 'grok')
     assert.equal(preview().style['--re-runner-scale'], 2.5)
+    assert.equal(tree.root.findAllByProps({ className: 're-effort-speed-canvas' }).length, 2)
+    assert.equal(tree.root.findAllByProps({ className: 're-effort-snow-canvas' }).length, 0)
+
+    // DeepSeek models default to standard Big Fat Fish and toggle cleanly to snowy winter via Settings.
+    const dsModel = { ...first, model: 'deepseek/deepseek-v4' }
+    const unadaptedModel = { ...first, model: 'custom/hy4' }
+    await act(async () => directory.set({
+      ...snapshot,
+      current: dsModel,
+      groups: [{ id: first.provider, models: [first, next, grok, dsModel, unadaptedModel].map(({ model }) => ({ id: model, name: model, reasoning: { efforts } })) }],
+    }))
+    assert.equal(slider()['data-re-runner'], 'deepseek')
+    assert.equal(preview()['data-re-runner'], 'deepseek')
+    assert.equal(tree.root.findAllByProps({ className: 're-effort-speed-canvas' }).length, 2)
+    assert.equal(tree.root.findAllByProps({ className: 're-effort-snow-canvas' }).length, 0)
+    assert.equal(tree.root.findAllByProps({ 'data-re-deepseek-default-badge': 'deepseek' }).length, 1)
+
+    await act(async () => {
+      tree.root.findByProps({ 'data-re-deepseek-default': 'deepseek-winter' }).props.onClick()
+    })
+    assert.equal(storage.get('dsh-reasoning-effort.deepseek-default'), 'deepseek-winter')
+    assert.equal(slider()['data-re-runner'], 'deepseek-winter')
+    assert.equal(preview()['data-re-runner'], 'deepseek-winter')
+    assert.equal(tree.root.findAllByProps({ className: 're-effort-snow-canvas' }).length, 2)
+    assert.equal(tree.root.findAllByProps({ className: 're-effort-speed-canvas' }).length, 0)
+    assert.equal(tree.root.findAllByProps({ 'data-re-deepseek-default-badge': 'deepseek-winter' }).length, 1)
+
+    await act(async () => {
+      tree.root.findByProps({ 'data-re-deepseek-default': 'deepseek' }).props.onClick()
+    })
+    assert.equal(slider()['data-re-runner'], 'deepseek')
+    assert.equal(storage.get('dsh-reasoning-effort.deepseek-default'), 'deepseek')
+
+    // Unadapted models (e.g. hy4) always fall back to deepseek-winter with snow overlay regardless of standard DeepSeek default.
+    await act(async () => directory.set({
+      ...snapshot,
+      current: unadaptedModel,
+      groups: [{ id: first.provider, models: [first, next, grok, dsModel, unadaptedModel].map(({ model }) => ({ id: model, name: model, reasoning: { efforts } })) }],
+    }))
+    assert.equal(slider()['data-re-runner'], 'deepseek-winter')
+    assert.equal(slider()['data-re-theme'], 'deepseek')
+    assert.equal(tree.root.findAllByProps({ className: 're-effort-snow-canvas' }).length, 2)
+    assert.equal(tree.root.findAllByProps({ className: 're-effort-speed-canvas' }).length, 0)
   } finally {
     await choose('auto')
-    await act(async () => { sizeInput().props.onChange({ currentTarget: { value: '50' } }) })
+    await act(async () => {
+      tree.root.findByProps({ 'data-re-deepseek-default': 'deepseek' }).props.onClick()
+    })
+    await act(async () => { sizeInput().props.onChange({ currentTarget: { value: '100' } }) })
     await act(async () => { tree.unmount() })
     storage.delete('dsh-reasoning-effort.chibi-thumb')
     storage.delete('dsh-reasoning-effort.runner-size')
+    storage.delete('dsh-reasoning-effort.deepseek-default')
   }
 })
 
