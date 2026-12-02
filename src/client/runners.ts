@@ -43,6 +43,7 @@ export const runnerSprites = {
 } satisfies Record<RunnerFamily, RunnerSprite> & Record<string, RunnerSprite>
 export type RunnerId = keyof typeof runnerSprites
 export type RunnerPreference = RunnerId | 'auto' | 'off'
+export type DeepSeekDefaultRunner = 'deepseek' | 'deepseek-winter'
 export const runnerIds = Object.keys(runnerSprites) as RunnerId[]
 export const RUNNER_LOOP_MS = 720
 export const RUNNER_DRAG_LOOP_MS = 420
@@ -86,12 +87,20 @@ export function detectModelFamily(
   return matchModelFamily(modelId, modelName, provider) ?? 'deepseek'
 }
 
+export function parseDeepSeekDefaultRunner(stored: string | null | undefined): DeepSeekDefaultRunner {
+  return stored === 'deepseek-winter' || stored === 'winter' ? 'deepseek-winter' : 'deepseek'
+}
+
 export function detectModelRunner(
   modelId?: string,
   modelName?: string,
   provider?: string,
+  deepseekDefault: DeepSeekDefaultRunner = 'deepseek',
 ): RunnerId {
-  return matchModelFamily(modelId, modelName, provider) ?? 'deepseek-winter'
+  const matched = matchModelFamily(modelId, modelName, provider)
+  if (matched === undefined) return 'deepseek-winter'
+  if (matched === 'deepseek') return parseDeepSeekDefaultRunner(deepseekDefault)
+  return matched
 }
 
 export function sliderAppearance(preference: RunnerPreference, modelRunner: RunnerId) {
@@ -102,6 +111,7 @@ export function sliderAppearance(preference: RunnerPreference, modelRunner: Runn
 
 export const RUNNER_STORAGE_KEY = 'dsh-reasoning-effort.chibi-thumb'
 export const RUNNER_SIZE_STORAGE_KEY = 'dsh-reasoning-effort.runner-size'
+export const DEEPSEEK_DEFAULT_STORAGE_KEY = 'dsh-reasoning-effort.deepseek-default'
 export const RUNNER_SIZE = { min: 50, baseline: 50, default: 100, max: 125, step: 5 } as const
 
 export function parseRunnerPreference(stored: string | null): RunnerPreference {
@@ -137,11 +147,13 @@ function saveSetting(key: string, value: string) {
 
 let preference = parseRunnerPreference(readSetting(RUNNER_STORAGE_KEY))
 let size = parseRunnerSize(readSetting(RUNNER_SIZE_STORAGE_KEY))
+let deepseekDefault = parseDeepSeekDefaultRunner(readSetting(DEEPSEEK_DEFAULT_STORAGE_KEY))
 const listeners = new Set<() => void>()
 
 export const runnerStore = {
   getSnapshot: () => preference,
   getSize: () => size,
+  getDeepSeekDefault: () => deepseekDefault,
   subscribe(listener: () => void) {
     listeners.add(listener)
     return () => listeners.delete(listener)
@@ -158,6 +170,13 @@ export const runnerStore = {
     if (size === next) return
     size = next
     if (persist) saveSetting(RUNNER_SIZE_STORAGE_KEY, String(next))
+    listeners.forEach(listener => listener())
+  },
+  setDeepSeekDefault(value: DeepSeekDefaultRunner, persist = true) {
+    const next = parseDeepSeekDefaultRunner(value)
+    if (deepseekDefault === next) return
+    deepseekDefault = next
+    if (persist) saveSetting(DEEPSEEK_DEFAULT_STORAGE_KEY, next)
     listeners.forEach(listener => listener())
   },
 }
