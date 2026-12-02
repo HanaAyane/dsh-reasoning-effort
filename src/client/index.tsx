@@ -602,9 +602,9 @@ function EffortSliderView({
       if (activeRunner !== undefined && activeRunner !== 'deepseek-winter' && speedCanvas !== null) {
         const speedCtx = speedCanvas.getContext('2d')
         if (speedCtx !== null) {
-          const spBounds = speedCanvas.getBoundingClientRect()
-          const nextSw = Math.max(1, spBounds.width || width)
-          const nextSh = Math.max(1, spBounds.height || height)
+          // Reuse the ResizeObserver-cached main canvas size (inset: 0) to avoid per-frame layout reflows.
+          const nextSw = width
+          const nextSh = height
           const nextPw = Math.max(1, Math.round(nextSw * superDpr))
           const nextPh = Math.max(1, Math.round(nextSh * superDpr))
           if (speedCanvas !== lastSpeedCanvas || nextPw !== speedPixelW || nextPh !== speedPixelH) {
@@ -637,9 +637,10 @@ function EffortSliderView({
       if (activeRunner === 'deepseek-winter' && snowCanvas !== null) {
         const snowCtx = snowCanvas.getContext('2d')
         if (snowCtx !== null) {
-          const sBounds = snowCanvas.getBoundingClientRect()
-          const nextSw = Math.max(1, sBounds.width || width + 12)
-          const nextSh = Math.max(1, sBounds.height || height + 28)
+          // Matches `.re-effort-snow-canvas` (`inset: -14px -6px`) without triggering per-frame layout reads.
+          const padX = 6
+          const nextSw = width + padX * 2
+          const nextSh = height + 28
           const nextPw = Math.max(1, Math.round(nextSw * superDpr))
           const nextPh = Math.max(1, Math.round(nextSh * superDpr))
           if (snowCanvas !== lastSnowCanvas || nextPw !== snowPixelW || nextPh !== snowPixelH) {
@@ -652,7 +653,6 @@ function EffortSliderView({
             snowCanvas.height = nextPh
             snowCtx.setTransform(superDpr, 0, 0, superDpr, 0, 0)
           }
-          const padX = Math.max(0, (snowWidth - width) / 2)
           drawWinterSnowOverlay(
             snowCtx,
             snowWidth,
@@ -1627,11 +1627,11 @@ function DeepSeekDefaultSetting({
 function ReasoningEffortSettings({ t, useSessions }: PropsLocale<typeof NS> & { useSessions: UseSessions }) {
   const preference = useSyncExternalStore(runnerStore.subscribe, runnerStore.getSnapshot)
   const deepseekDefault = useSyncExternalStore(runnerStore.subscribe, runnerStore.getDeepSeekDefault)
-  const modelSelection = useSessions((state) => {
+  const modelRunner = useSessions((state) => {
     const active = Object.values(state.byId).find(session => (session.retainedBy.mainView ?? 0) > 0)
-    return active === undefined ? undefined : state.projectionsBySession[active.id]?.values.modelSelection?.next
+    const selection = active === undefined ? undefined : state.projectionsBySession[active.id]?.values.modelSelection?.next
+    return detectModelRunner(selection?.model, undefined, selection?.provider, deepseekDefault)
   })
-  const modelRunner = detectModelRunner(modelSelection?.model, undefined, modelSelection?.provider, deepseekDefault)
   const group = useId()
   const description = `${group}-description`
   const isFollowModel = preference === 'auto'
