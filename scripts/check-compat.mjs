@@ -35,24 +35,48 @@ export { AdvancedModelSelect, NativeEffortPanel, CSS, drawRadiation, makeAdaptat
 export { detectModelFamily, parseRunnerPreference, parseRunnerSize } from './runners.js'
 `)
 
-async function diagnose(declaration, levels, model = 'custom-model') {
+async function mountHost({ connection = {}, settings, llm } = {}) {
   let route
-  const entry = { id: model, ...(declaration === undefined ? {} : { reasoningEfforts: declaration }) }
   const services = {
-    settings: { describe: () => [{ ns: 'llm-pi-ai', user: { providers: { custom: { models: [entry] } } } }], prepareDocument: async () => '/example/cordis.yml' },
-    llm: { resolveModelInfo: async () => ({ reasoning: { efforts: levels.map(id => ({ id, name: id })) } }) },
-    connection: { requestRejection: () => undefined },
+    settings: settings ?? { describe: () => [], prepareDocument: async () => undefined },
+    llm: llm ?? { resolveModelInfo: async () => ({}) },
+    connection,
     webServer: { register: value => { route = value; return () => {} } },
   }
   const ctx = { get: name => services[name], inject: (_, callback) => callback(ctx), effect: callback => callback() }
   host.apply(ctx)
-  const handlers = {}
+  return route
+}
+
+function clientRequest(events, body) {
+  const request = {
+    method: 'POST',
+    url: '/dsh-reasoning-effort/diagnose',
+    headers: { 'content-type': 'application/json' },
+    on: (name, callback) => { events[name] = callback },
+  }
+  if (body !== undefined) {
+    queueMicrotask(() => {
+      events.data?.(Buffer.from(body))
+      events.end?.()
+    })
+  }
+  return request
+}
+
+async function diagnose(declaration, levels, model = 'custom-model') {
+  const entry = { id: model, ...(declaration === undefined ? {} : { reasoningEfforts: declaration }) }
+  const route = await mountHost({
+    connection: { requestRejection: () => undefined },
+    settings: { describe: () => [{ ns: 'llm-pi-ai', user: { providers: { custom: { models: [entry] } } } }], prepareDocument: async () => '/example/cordis.yml' },
+    llm: { resolveModelInfo: async () => ({ reasoning: { efforts: levels.map(id => ({ id, name: id })) } }) },
+  })
   let response
-  const pending = route.handler({ method: 'POST', url: '/dsh-reasoning-effort/diagnose', headers: { 'content-type': 'application/json' }, on: (name, callback) => { handlers[name] = callback } }, {
+  const pending = route.handler(clientRequest({}, JSON.stringify({
+    type: 'client-request', rpcId: 'test', method: 'diagnose', payload: { provider: 'custom', model },
+  })), {
     writeHead: code => assert.equal(code, 200), end: body => { response = JSON.parse(body).result.value },
   })
-  handlers.data(Buffer.from(JSON.stringify({ type: 'client-request', rpcId: 'test', method: 'diagnose', payload: { provider: 'custom', model } })))
-  handlers.end()
   await pending
   return response
 }
@@ -65,6 +89,41 @@ test('custom level declarations are authoritative', async () => {
 })
 test('undeclared reasoning still offers optional guidance', async () => {
   assert.equal((await diagnose(undefined, [])).needsGuide, true)
+})
+
+function recordingResponse() {
+  const response = {}
+  return {
+    response,
+    writer: {
+      writeHead: code => { response.code = code },
+      end: body => { response.body = body },
+    },
+  }
+}
+
+test('0.2.3 host shape relies on carrier admission instead of the removed fence', async () => {
+  // 0.2.3 removed connection.requestRejection; the WebServer admits the route
+  // through webServer.register({ auth: 'required' }) before the handler runs.
+  const route = await mountHost()
+  assert.equal(route.auth, 'required')
+  const handlers = {}
+  const { response, writer } = recordingResponse()
+  const pending = route.handler(clientRequest(handlers, JSON.stringify({
+    type: 'client-request', rpcId: 'test', method: 'diagnose',
+    payload: { provider: 'custom', model: 'custom-model' },
+  })), writer)
+  await pending
+  assert.equal(response.code, 200)
+  assert.equal(JSON.parse(response.body).result.ok, true)
+})
+
+test('0.2.2 host shape still enforces the handler-side fence', async () => {
+  const route = await mountHost({ connection: { requestRejection: () => 401 } })
+  const { response, writer } = recordingResponse()
+  await route.handler(clientRequest({}, ''), writer)
+  assert.equal(response.code, 401)
+  assert.equal(response.body, 'unauthorized')
 })
 
 function store(initial) {
@@ -659,7 +718,7 @@ test('native model options remain usable with or without a native effort row', a
     let toggles = 0
     const options = React.createElement('button', { type: 'button', role: 'switch', onClick: () => { toggles++ } }, 'Enable agent teamwork')
     const extraPane = React.createElement('aside', { 'data-native-pane': '' })
-    const Native = () => React.createElement('div', { 'aria-label': 'menu.aria' },
+    const Native = () => React.createElement('div', { 'aria-label': 'menu.aria', 'data-model-menu': '' },
       React.createElement(React.Fragment, null,
         React.createElement('button', { role: 'menuitem' }, 'menu.model'),
         hasEffort && React.createElement('button', { role: 'menuitem' }, 'menu.effort'),
@@ -679,6 +738,9 @@ test('native model options remain usable with or without a native effort row', a
     await act(async () => { tree.root.findByProps({ 'data-re-effort-entry': '' }).props.onClick() })
     const pane = tree.root.findByProps({ className: 're-native-pane' })
     assert.deepEqual(pane.children, ['Effort panel'])
+    let host = pane.parent
+    while (host !== null && host.props['data-model-menu'] === undefined) host = host.parent
+    assert.ok(host, 'pane must stay inside the [data-model-menu] subtree')
     await act(async () => { pane.props.onKeyDown({ key: 'Escape', preventDefault() {}, stopPropagation() {} }) })
     assert.equal(toggle().children[0], 'Enable agent teamwork')
     await act(async () => { tree.unmount() })
@@ -757,4 +819,29 @@ test('single named provider default stays the only choice', async () => {
   await act(async () => { option('High').props.onClick() })
   assert.deepEqual(selections, [])
   await act(async () => { tree.unmount() })
+})
+
+test('embedded pane takes the host menu width instead of a fixed one', () => {
+  const baseCss = client.CSS.split(/@media/u)[0]
+  const rule = selector => {
+    const start = baseCss.indexOf(`${selector} {`)
+    assert.notEqual(start, -1, `missing ${selector}`)
+    const end = baseCss.indexOf('}', start)
+    return baseCss.slice(start, end)
+  }
+  const pane = rule('.re-native-pane')
+  // The pane keeps the plugin design width but must be allowed to shrink to
+  // the host's content box (DSH 0.2.3 pins its model menu to 240px).
+  assert.match(pane, /width: 312px;/u)
+  assert.match(pane, /max-width: 100%;/u)
+  assert.match(pane, /box-sizing: border-box;/u)
+  const effort = rule('.re-native-effort')
+  assert.match(effort, /width: 100%;/u)
+  assert.doesNotMatch(effort, /max-width:|min-width:|box-sizing:/u)
+  // DSH pins root/detail menus to 240px; the pane must lift that pin while it
+  // is mounted so the menu can follow the 312px design width like the native
+  // effort pane does. The host .menu keeps its own 420px/viewport max-width.
+  const menu = rule('[data-model-menu]:has(.re-native-pane)')
+  assert.match(menu, /width: fit-content;/u)
+  assert.doesNotMatch(menu, /max-width:/u)
 })
