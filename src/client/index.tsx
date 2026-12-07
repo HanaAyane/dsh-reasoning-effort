@@ -1,12 +1,8 @@
 /**
  * Session-scoped model and reasoning-effort control for the DSH composer model seat.
  *
- * The control deliberately follows DSH's own session model-selection contract:
- * `sessions.models()` supplies the exact current route and its adapter-owned
- * effort metadata; `sessions.selectModel()` submits the complete selection for
- * the next assembled turn. The slider adapts to whatever effort levels the
- * current model exposes — their count and order are the adapter's, never
- * assumed here.
+ * The slider reads the session model directory from `modelDirectories.directoryFor`
+ * and submits with `ModelDirectory.select`. Level count and order come from that directory.
  *
  * @module dsh-reasoning-effort/client
  */
@@ -21,6 +17,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { UseSessions } from '@deepseek-ai/dsh-client-ui-session/client'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-api-remotes/client'
+import type { ConnectionRpcResult } from '@deepseek-ai/dsh-client-connection'
 import type { ModelSelection } from '@deepseek-ai/dsh-api-session-controller/types'
 import type {
   ModelDirectory,
@@ -60,11 +57,6 @@ import {
 // the active locale.
 import agentTutorialEn from './agent-tutorial.en.md'
 import agentTutorialZh from './agent-tutorial.zh.md'
-
-/** Host RPC result envelope (matches `@deepseek-ai/dsh-host-apiproxy`). */
-type ReRpcResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: { code: string; message: string } }
 
 interface HostRpc {
   call(channel: string, endpoint: string, payload?: unknown): Promise<unknown>
@@ -210,7 +202,7 @@ function makeAdaptationService(rpc: HostRpc | undefined): AdaptationService | nu
   const listeners = new Set<() => void>()
   const call = async <T,>(endpoint: string, payload?: unknown): Promise<T | null> => {
     try {
-      const result = (await rpc.call(ADAPT_CHANNEL, endpoint, payload)) as ReRpcResult<T>
+      const result = (await rpc.call(ADAPT_CHANNEL, endpoint, payload)) as ConnectionRpcResult<T>
       return result.ok ? result.value : null
     } catch {
       return null
