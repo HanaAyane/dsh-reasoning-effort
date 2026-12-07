@@ -409,6 +409,108 @@ test('effort memory validates provider, catalog and explicit defaults', async ()
   assert.deepEqual(restore(away, route), route, 'failed selection does not overwrite Default')
 })
 
+test('a catalog reload cannot retarget the drawn effort', async () => {
+  storage.clear()
+  const low = { id: 'low', name: 'Low' }
+  const high = { id: 'high', name: 'High' }
+  const route = { provider: 'custom', model: 'reasoner', reasoningEffort: 'low' }
+  const efforts = [low, high]
+  const initial = {
+    current: route, status: 'ready', error: null, pending: null, failures: [],
+    groups: [{ id: 'custom', name: 'Custom', models: [{ id: 'reasoner', name: 'Reasoner', reasoning: { efforts } }] }],
+  }
+  const directory = store(initial)
+  let reorder = false
+  const selected = []
+  const controller = {
+    store: directory,
+    load: async () => {
+      const snapshot = directory.getSnapshot()
+      if (!reorder) return snapshot
+      const reordered = {
+        ...snapshot,
+        groups: [{ id: 'custom', name: 'Custom', models: [{ id: 'reasoner', name: 'Reasoner', reasoning: { efforts: [high, low] } }] }],
+      }
+      directory.set(reordered)
+      return reordered
+    },
+    select: async target => {
+      selected.push(target)
+      directory.set({ ...directory.getSnapshot(), current: target, status: 'ready', pending: null })
+      return { ok: true }
+    },
+  }
+  const adapt = client.makeAdaptationService({ call: async () => ({ ok: true, value: { ...answer(['low', 'high']), model: 'reasoner' } }) })
+  let tree
+  await act(async () => {
+    tree = TestRenderer.create(React.createElement(client.NativeEffortPanel, {
+      available: true, locked: false, directory, controller, load: () => {}, select: async () => true, adapt, agentTutorial: () => '', t,
+    }))
+  })
+  reorder = true
+  await act(async () => {
+    tree.root.findByProps({ type: 'range', 'aria-label': 'effort.label' }).props.onKeyDown({
+      key: 'ArrowRight', currentTarget: { value: '0' }, preventDefault() {},
+    })
+  })
+  assert.deepEqual(selected, [{ provider: 'custom', model: 'reasoner', reasoningEffort: 'high' }],
+    'submit the effort id the slider drew; do not clamp the old index into the reloaded catalog in src/client/index.tsx commit()')
+  await act(async () => { tree.unmount() })
+})
+
+test('a selection that changes during load is not submitted', async () => {
+  storage.clear()
+  const route = { provider: 'custom', model: 'reasoner' }
+  const low = { ...route, reasoningEffort: 'low' }
+  const efforts = [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }]
+  const initial = {
+    current: low, status: 'ready', error: null, pending: null, failures: [],
+    groups: [{ id: 'custom', models: [{ id: 'reasoner', reasoning: { efforts } }] }],
+  }
+  const directory = store(initial)
+  let selects = 0
+  const controller = {
+    store: directory,
+    load: async () => {
+      const snapshot = directory.getSnapshot()
+      directory.set({ ...snapshot, current: { ...route, reasoningEffort: 'high' } })
+      return snapshot
+    },
+    select: async () => { selects += 1; return { ok: true } },
+  }
+  await assert.rejects(
+    effortSelection.selectEffort(controller, low, new AbortController().signal, t, 30),
+    error => error instanceof Error && error.message === 'effort.selectionChanged',
+  )
+  assert.equal(selects, 0, 'selectEffort in src/client/effort-selection.ts must read the live snapshot after load(), not only the snapshot load() returned')
+})
+
+test('an acknowledgement is not a remembered effort', async () => {
+  storage.clear()
+  const route = { provider: 'custom', model: 'reasoner', reasoningEffort: 'low' }
+  const efforts = [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }]
+  const initial = {
+    current: route, status: 'ready', error: null, pending: null, failures: [],
+    groups: [{ id: 'custom', models: [{ id: 'reasoner', reasoning: { efforts } }] }],
+  }
+  const directory = store(initial)
+  const controller = {
+    store: directory,
+    load: async () => directory.getSnapshot(),
+    select: async () => ({ ok: true }),
+  }
+  await assert.rejects(
+    effortSelection.selectEffort(controller, { provider: 'custom', model: 'reasoner', reasoningEffort: 'high' }, new AbortController().signal, t, 30),
+    error => error instanceof Error && error.message === 'effort.unconfirmed',
+  )
+  const away = { ...initial, current: { provider: 'other', model: 'reasoner' } }
+  assert.equal(
+    effortSelection.restoreRememberedEffort(away, { provider: 'custom', model: 'reasoner' }).reasoningEffort,
+    undefined,
+    'remember the effort only after waitForSelection confirms it in src/client/effort-selection.ts',
+  )
+})
+
 
 test('embedded slider selects the current route and respects the native lock', async () => {
   const efforts = [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }]
