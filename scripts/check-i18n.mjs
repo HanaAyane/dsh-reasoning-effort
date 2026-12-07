@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import ts from 'typescript'
 
@@ -60,3 +61,34 @@ for (const relative of briefs) {
 assert.equal(outline[0], outline[1], 'both agent briefs must have the same heading count')
 
 console.log('Both agent briefs exist with a matching outline.')
+
+const staleApiNames = [
+  {
+    pattern: /sessions\.models|sessions\.selectModel/u,
+    message: 'Use modelDirectories.directoryFor and ModelDirectory.select. This plugin does not call sessions.models or sessions.selectModel.',
+  },
+  {
+    pattern: /dsh-host-apiproxy/u,
+    message: 'Use ConnectionRpcResult from @deepseek-ai/dsh-client-connection. This repo does not use @deepseek-ai/dsh-host-apiproxy.',
+  },
+]
+
+async function sourceFiles(directory) {
+  const entries = await readdir(directory, { withFileTypes: true, recursive: true })
+  return entries
+    .filter((entry) => entry.isFile() && /\.(?:ts|tsx|md|mjs)$/u.test(entry.name))
+    .map((entry) => join(entry.parentPath, entry.name))
+}
+
+const staleHits = []
+for (const file of [...await sourceFiles(new URL('../src', import.meta.url)), ...await sourceFiles(new URL('../design', import.meta.url))]) {
+  const text = await readFile(file, 'utf8')
+  for (const rule of staleApiNames) {
+    if (rule.pattern.test(text)) staleHits.push(`${file}: ${rule.message}`)
+  }
+}
+if (staleHits.length > 0) {
+  throw new Error(`Name the API this plugin actually calls:\n${staleHits.join('\n')}`)
+}
+
+console.log('Source names the model-directory and connection APIs this plugin calls.')
