@@ -19,13 +19,22 @@ export function currentModel(state: ModelDirectoryState) {
   return current === null ? undefined : catalogModel(state, current)
 }
 
+// Keep RC1's provider-specific visibility rule in the slider, writes and memory.
+export function offeredEfforts(state: ModelDirectoryState, selection = state.current) {
+  const reasoning = selection && catalogModel(state, selection)?.reasoning
+  if (!reasoning) return []
+  if (selection.provider !== 'deepseek-account' && selection.provider !== 'deepseek-official') return reasoning.efforts
+  return reasoning.efforts.filter(level => level.id !== 'off' || level.id === reasoning.defaultEffort)
+}
+
 export function sliderLevels(state: ModelDirectoryState, t: ReasoningEffortTranslate): readonly EffortLevel[] {
   const reasoning = currentModel(state)?.reasoning
   if (reasoning === undefined) return []
-  if (reasoning.efforts.length === 1 && reasoning.defaultEffort === undefined) {
-    return [{ id: undefined, name: t('model.defaultEffort') }, ...reasoning.efforts]
+  const efforts = offeredEfforts(state)
+  if (efforts.length === 1 && reasoning.defaultEffort === undefined) {
+    return [{ id: undefined, name: t('model.defaultEffort') }, ...efforts]
   }
-  return reasoning.efforts.length >= 2 ? reasoning.efforts : []
+  return efforts.length >= 2 ? efforts : []
 }
 
 export function effortIndex(levels: readonly EffortLevel[], id: string | undefined): number {
@@ -37,7 +46,7 @@ export function clampIndex(value: number, count: number): number {
 }
 
 function supportsEffort(state: ModelDirectoryState, effort: string | undefined, t: ReasoningEffortTranslate): boolean {
-  const levels = effort === undefined ? sliderLevels(state, t) : currentModel(state)?.reasoning?.efforts ?? []
+  const levels = effort === undefined ? sliderLevels(state, t) : offeredEfforts(state)
   return effortIndex(levels, effort) >= 0
 }
 
@@ -76,7 +85,7 @@ export function restoreRememberedEffort(state: ModelDirectoryState, selection: M
   // Seed existing sessions from an already-confirmed choice when there is no memory.
   const previous = state.current
   if (state.status === 'ready' && state.pending === null && previous?.reasoningEffort !== undefined &&
-    effortIndex(currentModel(state)?.reasoning?.efforts ?? [], previous.reasoningEffort) >= 0 &&
+    effortIndex(offeredEfforts(state), previous.reasoningEffort) >= 0 &&
     readRememberedEffort(previous) === undefined) {
     rememberEffort(previous)
   }
@@ -85,11 +94,11 @@ export function restoreRememberedEffort(state: ModelDirectoryState, selection: M
   if (remembered === undefined) return selection
   const reasoning = catalogModel(state, selection)?.reasoning
   if (remembered === null) {
-    return reasoning !== undefined && reasoning.defaultEffort === undefined && reasoning.efforts.length > 0
+    return reasoning !== undefined && reasoning.defaultEffort === undefined && offeredEfforts(state, selection).length > 0
       ? { provider: selection.provider, model: selection.model }
       : selection
   }
-  return effortIndex(reasoning?.efforts ?? [], remembered) >= 0
+  return effortIndex(offeredEfforts(state, selection), remembered) >= 0
     ? { ...selection, reasoningEffort: remembered }
     : selection
 }

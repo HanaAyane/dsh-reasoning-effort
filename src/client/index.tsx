@@ -16,6 +16,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { UseSessions } from '@deepseek-ai/dsh-client-ui-session/client'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { SubagentAddress } from '@deepseek-ai/dsh-subagent/client'
 import type { SessionId } from '@deepseek-ai/dsh-api-remotes/client'
 import type { ConnectionRpcResult } from '@deepseek-ai/dsh-client-connection'
 import type { ModelSelection } from '@deepseek-ai/dsh-api-session-controller/types'
@@ -47,6 +48,7 @@ import {
 import {
   clampIndex,
   currentModel,
+  offeredEfforts,
   effortIndex,
   restoreRememberedEffort,
   selectEffort,
@@ -742,8 +744,9 @@ function EffortSlider({ directory, t, locked = false }: { directory: ModelDirect
     () => directory.store.getSnapshot(),
   )
   const levels = useMemo(() => sliderLevels(directoryState, t), [directoryState, t])
-  const [effort, setEffort] = useState(directoryState.current?.reasoningEffort)
-  const [preview, setPreview] = useState(Math.max(0, effortIndex(levels, directoryState.current?.reasoningEffort)))
+  const effectiveEffort = directoryState.current?.reasoningEffort ?? currentModel(directoryState)?.reasoning?.defaultEffort
+  const [effort, setEffort] = useState(effectiveEffort)
+  const [preview, setPreview] = useState(Math.max(0, effortIndex(levels, effectiveEffort)))
   const [committing, setCommitting] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
@@ -753,7 +756,7 @@ function EffortSlider({ directory, t, locked = false }: { directory: ModelDirect
     directoryState.current?.model, currentModel(directoryState)?.name, directoryState.current?.provider, deepseekDefault,
   ))
   const inputRef = useRef<HTMLInputElement>(null)
-  const committedRef = useRef(directoryState.current?.reasoningEffort)
+  const committedRef = useRef(effectiveEffort)
   const committingRef = useRef(false)
   const selectionAbortRef = useRef<AbortController | null>(null)
   const previewRef = useRef(preview)
@@ -776,13 +779,13 @@ function EffortSlider({ directory, t, locked = false }: { directory: ModelDirect
 
   useEffect(() => {
     if (!available || committingRef.current || draggingRef.current) return
-    const next = directoryState.current?.reasoningEffort
+    const next = effectiveEffort
     const index = Math.max(0, effortIndex(levels, next))
     committedRef.current = next
     previewRef.current = index
     setEffort(next)
     setPreview(index)
-  }, [available, levels, directoryState, committing, dragging])
+  }, [available, levels, effectiveEffort, committing, dragging])
 
   useEffect(() => () => {
     selectionAbortRef.current?.abort()
@@ -973,7 +976,7 @@ function EffortSlider({ directory, t, locked = false }: { directory: ModelDirect
 
   const selectedIndex = effortIndex(levels, effort)
   const effortName = levels[selectedIndex]?.name ?? (effort || t('model.defaultEffort'))
-  const savedEffort = directoryState.current?.reasoningEffort
+  const savedEffort = effectiveEffort
   const notice = !dragging && !committing && effortIndex(levels, savedEffort) < 0
     ? savedEffort === undefined ? t('effort.unset') : t('effort.unsupported', { effort: savedEffort })
     : null
@@ -1051,10 +1054,10 @@ function AdvancedModelSelect({
   }, [open])
   const choice = currentModel(state)
   const reasoning = choice?.reasoning
-  const efforts = reasoning?.efforts ?? []
+  const efforts = offeredEfforts(state)
   const hasSlider = sliderLevels(state, t).length >= 2
   const onlyEffort = !hasSlider && efforts.length === 1 ? efforts[0] : undefined
-  const savedEffort = state.current?.reasoningEffort
+  const savedEffort = state.current?.reasoningEffort ?? reasoning?.defaultEffort
   const effortName = savedEffort === undefined
     ? t('model.defaultEffort')
     : choice?.reasoning?.efforts.find((level) => level.id === savedEffort)?.name ?? savedEffort
@@ -1173,7 +1176,8 @@ function AdvancedModelSelect({
     if (locked || live.status === 'loading' || live.status === 'selecting' || live.pending !== null) return
     if (current === null || current.provider !== provider || current.model !== modelId) return
     const reasoning = currentModel(live)?.reasoning
-    if (reasoning?.efforts.length !== 1 || reasoning.efforts[0]?.id !== effort) return
+    const offered = offeredEfforts(live)
+    if (!reasoning || offered.length !== 1 || offered[0]?.id !== effort) return
     if ((current.reasoningEffort ?? reasoning.defaultEffort) === effort) return
     void select({ provider: current.provider, model: current.model, reasoningEffort: effort })
   }
@@ -1678,8 +1682,12 @@ export function apply(ctx: ClientContext) {
     ctx.effect(() => ctx.remote.$on('credentials/reference-updated', adapt.invalidate), 'reasoning-effort: credential reference updates')
     ctx.on('connection/reset', adapt.invalidate)
   }
-  const sessions = ctx.get('sessions') as { subagentAddress(sessionId: SessionId): unknown } | undefined
+  const sessions = ctx.get('sessions') as { subagentAddress(sessionId: SessionId): SubagentAddress | undefined } | undefined
   if (sessions === undefined) return
+  const selectable = (sessionId: string) => {
+    const address = sessions.subagentAddress(sessionId as SessionId)
+    return address === undefined || address.mode === 'continuable'
+  }
   const locale = ctx.get('locale') as LocaleRuntimeLike | undefined
 
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'reasoning-effort: dictionaries')
@@ -1721,7 +1729,7 @@ export function apply(ctx: ClientContext) {
   ctx.slots.inject(SLOT, () => {
     const inject = (sessionId: string) => {
       const controller = modelDirectories.directoryFor(sessionId as SessionId)
-      const canSelect = () => sessions.subagentAddress(sessionId as SessionId) === undefined
+      const canSelect = () => selectable(sessionId)
       return {
         available: canSelect(), controller, directory: controller.store,
         load: () => canSelect() ? controller.load().then(() => undefined, () => undefined) : undefined,
@@ -1764,7 +1772,7 @@ export function apply(ctx: ClientContext) {
             // identities stable or the panel's load effect feeds back into it.
             const injected = useMemo(() => inject(sessionId), [sessionId, props.directory])
             return <NativeEffortPanel {...injected}
-              available={sessions!.subagentAddress(sessionId as SessionId) === undefined}
+              available={selectable(sessionId)}
               locked={props.locked} t={ctx.locale.bind(NS)} />
           }
           const wrapped = wrapNativeSelector(original as Parameters<typeof wrapNativeSelector>[0], props => (

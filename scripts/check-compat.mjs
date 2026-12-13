@@ -9,6 +9,8 @@ import * as jsxRuntime from 'react/jsx-runtime'
 import React from 'react'
 import TestRenderer, { act } from 'react-test-renderer'
 
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+
 const root = resolve(import.meta.dirname, '..')
 const temporary = resolve(root, '.client-build/tests')
 await mkdir(temporary, { recursive: true })
@@ -199,13 +201,13 @@ test('unavailable sessions neither load nor diagnose and render no selector', as
 })
 
 test('registered model seat guards subagent loading and selection at call time', async () => {
-  let addressed = true
+  let address = { mode: 'one-shot' }
   let calls = 0
   let injection
   const events = new Map()
   const services = {
     modelDirectories: { directoryFor: () => ({ store: store({}), load: async () => { calls++ }, select: async () => { calls++; return { ok: true } } }) },
-    sessions: { subagentAddress: () => addressed ? {} : undefined },
+    sessions: { subagentAddress: () => address },
     connection: { rpc: { call: async () => ({ ok: true, value: null }) } },
     locale: { getLocale: () => ({ active: 'en' }) },
   }
@@ -223,16 +225,22 @@ test('registered model seat guards subagent loading and selection at call time',
   await hidden.load()
   assert.equal(await hidden.select({ provider: 'custom', model: 'custom-model' }), false)
   assert.equal(calls, 0)
-  addressed = false
+  address = undefined
   const main = injection('main')
   assert.equal(main.available, true)
   await main.load()
   assert.equal(await main.select({ provider: 'custom', model: 'custom-model' }), true)
   assert.equal(calls, 2)
   // A changed address after injection still cannot submit a stale control.
-  addressed = true
+  address = { mode: 'unknown' }
   assert.equal(await main.select({ provider: 'custom', model: 'custom-model' }), false)
   assert.equal(calls, 2)
+  address = { mode: 'continuable' }
+  const child = injection('subagent')
+  assert.equal(child.available, true)
+  await child.load()
+  assert.equal(await child.select({ provider: 'custom', model: 'custom-model' }), true)
+  assert.equal(calls, 4)
   const revision = main.adapt.getSnapshot()
   events.get('settings/document-updated')()
   assert.equal(main.adapt.getSnapshot(), revision + 1)
@@ -351,9 +359,23 @@ test(`native selector offers the appropriate control for effort count ${reasonin
     MenuGroup: ({ children }) => React.createElement('section', null, children),
   }, { get: (target, key) => target[key] ?? key })
   let NativeSelect
-  vm.runInNewContext(source.replace('exports.ModelDirectory = ModelDirectory;', 'exports.TestModelSelect = ModelSelect; exports.ModelDirectory = ModelDirectory;'), {
+  vm.runInNewContext(source, {
     window: { __ModuleLoader__: { load: ({ factory }) => {
-      NativeSelect = factory(name => ({ react: React, 'react/jsx-runtime': jsxRuntime, 'react-dom': { createPortal: node => node }, '@deepseek-ai/cordis': { Service: class {} }, '@deepseek-ai/dsh-client-store': {}, '@deepseek-ai/dsh-client-ui-primitives': primitives })[name]).TestModelSelect
+      const plugin = factory(name => ({
+        react: React, 'react/jsx-runtime': jsxRuntime, '@deepseek-ai/cordis': { Service: class {} },
+        '@deepseek-ai/dsh-client-store': {}, '@deepseek-ai/dsh-client-ui-primitives/client': primitives,
+      })[name])
+      // Capture the component registered by the published bundle, including minified builds.
+      const scope = {
+        locale: { bind: () => t }, effect() {}, plugin() {},
+        inject: (keys, callback) => { if (keys.includes('slots')) callback(scope) },
+        slots: {
+          inject: (_, callback) => callback(),
+          register: ({ name }, component) => { if (name === 'conversation.input.model') NativeSelect = component },
+        },
+      }
+      plugin.apply(scope)
+      assert.equal(typeof NativeSelect, 'function')
     } }, addEventListener() {}, removeEventListener() {} },
     document: nativeDocument, queueMicrotask, console,
     HTMLInputElement: class {}, HTMLButtonElement: class {}, Node: class {},
@@ -366,6 +388,7 @@ test(`native selector offers the appropriate control for effort count ${reasonin
   const modelSwitches = []
   const props = {
     locked: false, available: true, directory, load: () => {}, t,
+    useMobile: () => false, useDocumentPortal: () => React.Fragment, resolveText: text => text,
     select: async target => {
       modelSwitches.push({ ...target })
       directory.set({ ...directory.getSnapshot(), current: target })
@@ -495,6 +518,30 @@ test('effort memory validates provider, catalog and explicit defaults', async ()
   await assert.rejects(effortSelection.selectEffort({ ...controller,
     select: async () => ({ ok: false, error: { code: 'rejected', message: 'test rejection' } }) }, highSelection, signal, t))
   assert.deepEqual(restore(away, route), route, 'failed selection does not overwrite Default')
+})
+
+test('RC1 hides non-default Off only for DeepSeek routes, including remembered selections', async () => {
+  storage.clear()
+  const efforts = ['off', 'low', 'high'].map(id => ({ id, name: id }))
+  for (const provider of ['deepseek-account', 'deepseek-official', 'custom']) {
+    const route = { provider, model: 'reasoner' }
+    const state = defaultEffort => ({
+      current: route, status: 'ready', pending: null,
+      groups: [{ id: provider, models: [{ id: route.model, reasoning: { efforts, defaultEffort } }] }],
+    })
+    const off = { ...route, reasoningEffort: 'off' }
+    const away = { provider: 'other', model: 'another' }
+    const restore = effortSelection.restoreRememberedEffort
+    assert.deepEqual(effortSelection.sliderLevels(state('off'), t), efforts)
+    restore({ ...state('off'), current: off }, away)
+    const current = state('low')
+    const custom = provider === 'custom'
+    assert.deepEqual(effortSelection.sliderLevels(current, t), custom ? efforts : efforts.slice(1))
+    assert.deepEqual(restore({ ...current, current: away }, route), custom ? off : route)
+    if (custom) continue
+    const controller = { store: store(current), load: async () => current, select: () => assert.fail('Off submitted') }
+    await assert.rejects(effortSelection.selectEffort(controller, off, new AbortController().signal, t), /effort.unsupported/)
+  }
 })
 
 test('a catalog reload cannot retarget the drawn effort', async () => {
