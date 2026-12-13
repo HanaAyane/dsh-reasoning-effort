@@ -51,7 +51,7 @@ dsh plugin --profile web add @ayanehana/dsh-reasoning-effort@1.0.1
 
 在 **设置 → 推理强度滑块** 选择跟随模型、固定角色或普通滑块，并可切换 DeepSeek 模型的默认形象（默认普通大肥鱼，也可切为冬装飘雪；未适配模型默认回落冬装）。人物大小可调至 **50%–125%**，100% 对应默认尺寸。试拖设置页里的预览滑块，会话的推理档位保持原值。
 
-<img src="./assets/readme/settings-v1-zh.webp" width="100%" alt="推理强度滑块设置页，展示人物大小、可拖动预览和十个角色选项">
+<img src="./assets/readme/settings-v1-zh.webp" width="100%" alt="新版外观设置，展示 100% 人物大小、Gemini 彩虹轨道和 DeepSeek 普通与冬装形象切换">
 
 ## 兼容性与自定义模型
 

@@ -51,7 +51,7 @@ Click the current model below the composer and open **Effort**. Drag or click th
 
 Open **Settings → Reasoning effort slider** to follow the active model, choose a fixed runner, or use a plain slider, and switch the default DeepSeek runner between Standard (default) and Winter (unmatched models fall back to Winter). Runner size ranges from **50% to 125%**, with 100% as the default. Drag the preview to try the effects while your session keeps its current effort.
 
-<img src="./assets/readme/settings-v1-en.webp" width="100%" alt="Reasoning effort settings with a size control, draggable preview, and ten character choices">
+<img src="./assets/readme/settings-v1-en.webp" width="100%" alt="Appearance settings showing 100% runner size, the Gemini rainbow track and the Standard and Winter DeepSeek options">
 
 ## Compatibility and custom models
 
