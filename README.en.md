@@ -23,7 +23,7 @@
 
 <img src="./assets/readme/runners-v1.webp" width="100%" alt="Ten runners with their tracks and trails in light and dark themes">
 
-Choose Big Fat Fish, its winter outfit, or a runner for OpenAI, Claude, Gemini, Grok, Kimi, GLM, Qwen, or MiniMax. Each runner has a **16-frame** animation that speeds up as you drag. The track and trail take on the selected runner’s colors.
+Choose Big Fat Fish, its winter outfit, or a runner for OpenAI, Claude, Gemini, Grok, Kimi, GLM, Qwen, or MiniMax. Each runner has a **16-frame** animation that speeds up as you drag. The track, aerodynamic speed trail, and family particles take on the selected runner’s colors, while the winter outfit adds tumbling hexagonal snowflake crystals.
 
 ## Install and update
 
@@ -49,13 +49,13 @@ Click the current model below the composer and open **Effort**. Drag or click th
 
 ## Customize the slider
 
-Open **Settings → Reasoning effort slider** to follow the active model, choose a fixed runner, or use a plain slider. Runner size ranges from **50% to 125%**, with 50% as the default. Drag the preview to try the effects while your session keeps its current effort.
+Open **Settings → Reasoning effort slider** to follow the active model, choose a fixed runner, or use a plain slider, and switch the default DeepSeek runner between Standard (default) and Winter (unmatched models fall back to Winter). Runner size ranges from **50% to 125%**, with 100% as the default. Drag the preview to try the effects while your session keeps its current effort.
 
 <img src="./assets/readme/settings-v1-en.webp" width="100%" alt="Reasoning effort settings with a size control, draggable preview, and ten character choices">
 
 ## Compatibility and custom models
 
-- Compatibility maintenance targets DSH RC builds. The native menu integration targets **DSH 0.2.2-rc.2**.
+- Compatibility maintenance targets DSH RC builds. The current source targets **DSH 0.3.0-rc.1**. For DSH 0.2.2, keep plugin **1.0.0**.
 - If a custom model has no effort levels, open **Settings → Models → Edit provider → Customized settings → Model options → Reasoning levels** and use the values from the endpoint’s API documentation.
 
 Thanks to @xihucuyudaichi for contributing the original set of model runners. [PR #9](https://github.com/HanaAyane/dsh-reasoning-effort/pull/9)

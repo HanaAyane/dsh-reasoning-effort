@@ -97,6 +97,13 @@ export declare const zh: {
     'settings.runner.glm': string;
     'settings.runner.qwen': string;
     'settings.runner.minimax': string;
+    'settings.deepseekDefault.title': string;
+    'settings.deepseekDefault.description': string;
+    'settings.deepseekDefault.active': string;
+    'settings.deepseekDefault.standby': string;
+    'settings.deepseekDefault.standard': string;
+    'settings.deepseekDefault.winter': string;
+    'settings.deepseekDefault.badge': string;
     'settings.enabled': string;
     'settings.disabled': string;
 };
@@ -198,6 +205,13 @@ export declare const en: {
     'settings.runner.glm': string;
     'settings.runner.qwen': string;
     'settings.runner.minimax': string;
+    'settings.deepseekDefault.title': string;
+    'settings.deepseekDefault.description': string;
+    'settings.deepseekDefault.active': string;
+    'settings.deepseekDefault.standby': string;
+    'settings.deepseekDefault.standard': string;
+    'settings.deepseekDefault.winter': string;
+    'settings.deepseekDefault.badge': string;
     'settings.enabled': string;
     'settings.disabled': string;
 };

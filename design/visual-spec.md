@@ -30,7 +30,7 @@ Approved on 2026-08-15 for the DeepSeek Harness integration.
 - The effort pane has no Back button: show the slider, one dot per level and the current name. Keep it open after adjustment; Esc returns and outside clicks dismiss.
 - Follow DSH's actual theme marker: `body[data-ds-dark-theme]`.
 - Prefer DSH `--dsw-*` design tokens for surrounding labels, borders, and focus treatment.
-- Read and write `reasoningEffort` through the current session's model selection (`sessions.models` / `sessions.selectModel`), never through the global provider settings namespace.
+- Read and write `reasoningEffort` through the session model directory (`modelDirectories.directoryFor` and `ModelDirectory.select`), never through the global provider settings namespace.
 
 ## Slider appearance
 

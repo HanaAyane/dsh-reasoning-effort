@@ -1,11 +1,11 @@
 import { cloneElement, isValidElement, useCallback, useLayoutEffect, useRef, useState } from 'react'
-import type { KeyboardEvent, ReactElement, ReactNode, ReactPortal } from 'react'
+import type { ReactElement, ReactNode, ReactPortal } from 'react'
 import type { ModelSelection } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { ModelDirectory } from '@deepseek-ai/dsh-client-ui-model-selection/client'
 import { restoreRememberedEffort } from './effort-selection.js'
 import { positionNativeModelMenu } from './menu-position.js'
 
-// DSH 0.2.1-rc.2 has no effort-pane extension point. Keep this small adapter
+// RC1 supports extra panes but has no override for its effort row. Keep this small adapter
 // isolated: the native registration retains its inject, locale, child slots,
 // model search, selection, labels and portal positioning.
 type NativeProps = {
@@ -69,16 +69,8 @@ export function wrapNativeSelector(Native: (props: NativeProps) => ReactNode, re
         ? cloneElement(effortRow, entry)
         : cloneElement(modelRow, { ...entry, key: 'reasoning-effort', ref: null, disabled: props.locked } as ElementProps,
             <span>{props.t('menu.effort')}</span>, <span aria-hidden="true">›</span>)
-      return cloneElement(element, {
-        onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
-          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-          const rows = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)'))
-          if (rows.length === 0) return
-          event.preventDefault(); event.stopPropagation()
-          const index = rows.indexOf(event.target as HTMLButtonElement)
-          rows[(index + (event.key === 'ArrowDown' ? 1 : rows.length - 1) + rows.length) % rows.length]?.focus()
-        },
-      }, cloneElement(root, {}, modelRow, row, ...options), ...otherPanes)
+      // Let the native keyboard handler include switches and radio items from other plugins.
+      return cloneElement(element, {}, cloneElement(root, {}, modelRow, row, ...options), ...otherPanes)
     })
     useLayoutEffect(() => {
       if (!menuOpen) {
