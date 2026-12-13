@@ -2,9 +2,9 @@
   <img src="./assets/readme/hero-v1.webp" width="420" alt="身穿蓝色女仆装、向右奔跑的大肥鱼">
 </p>
 
-<h1 align="center">dsh-reasoning-effort 1.0.0</h1>
+<h1 align="center">dsh-reasoning-effort 1.0.1</h1>
 
-<p align="center">在 <strong>DeepSeek Harness</strong> 的原生模型菜单里拖动调节推理强度。1.0.0 带来 <strong>9 个模型家族、10 个跑步形象</strong>，以及可以直接试拖的独立设置页。</p>
+<p align="center">在 <strong>DeepSeek Harness</strong> 的原生模型菜单里拖动调节推理强度。支持 <strong>9 个模型家族、10 个跑步形象</strong>，以及可以直接试拖的独立设置页。</p>
 
 <p align="center">
   <a href="README.en.md">English</a> · <a href="#安装与更新">安装</a> · <a href="https://www.npmjs.com/package/@ayanehana/dsh-reasoning-effort">npm</a> · <a href="https://github.com/HanaAyane/dsh-reasoning-effort/releases">发行版</a> · <a href="https://github.com/HanaAyane/dsh-reasoning-effort/issues">反馈</a>
@@ -32,13 +32,13 @@
 在 **插件 → 添加插件 → 包名或地址** 填入下面的包名，安装后按提示重新加载。
 
 ```text
-@ayanehana/dsh-reasoning-effort@1.0.0
+@ayanehana/dsh-reasoning-effort@1.0.1
 ```
 
 ### Web
 
 ```powershell
-dsh plugin --profile web add @ayanehana/dsh-reasoning-effort@1.0.0
+dsh plugin --profile web add @ayanehana/dsh-reasoning-effort@1.0.1
 ```
 
 安装后重启 DSH Web Host，再刷新页面。

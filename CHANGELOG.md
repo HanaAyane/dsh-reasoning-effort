@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented in this file.
 
-## Unreleased
+## [1.0.1] - 2026-12-13
 
 - Target DSH 0.3.0-rc.1 with React 19, Cordis 4.2 and the RC1 Node.js requirements.
 - Follow the native menu's DeepSeek Off visibility and model defaults, allow continuable subagents and preserve keyboard access to plugin options.
@@ -10,7 +10,7 @@ All notable changes to this project are documented in this file.
 
 ## [1.0.1-alpha.1] - 2026-12-03 (Preview)
 
-Preview release targeting DSH `0.2.3-alpha.x` (published under the npm `preview` dist-tag while `latest` remains on `1.0.0`).
+Preview release for DSH `0.2.3-alpha.x`, published under the npm `preview` dist-tag.
 
 ### Fixed
 

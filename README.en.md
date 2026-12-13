@@ -2,9 +2,9 @@
   <img src="./assets/readme/hero-v1.webp" width="420" alt="Big Fat Fish running in a blue maid outfit">
 </p>
 
-<h1 align="center">dsh-reasoning-effort 1.0.0</h1>
+<h1 align="center">dsh-reasoning-effort 1.0.1</h1>
 
-<p align="center">Drag to adjust reasoning effort inside <strong>DeepSeek Harness</strong>’s native model menu. Version 1.0.0 adds <strong>10 runners across 9 model families</strong> and a dedicated settings page with a draggable preview.</p>
+<p align="center">Drag to adjust reasoning effort inside <strong>DeepSeek Harness</strong>’s native model menu. Choose from <strong>10 runners across 9 model families</strong> and try the slider in Settings.</p>
 
 <p align="center">
   <a href="README.md">中文</a> · <a href="#install-and-update">Install</a> · <a href="https://www.npmjs.com/package/@ayanehana/dsh-reasoning-effort">npm</a> · <a href="https://github.com/HanaAyane/dsh-reasoning-effort/releases">Releases</a> · <a href="https://github.com/HanaAyane/dsh-reasoning-effort/issues">Report an issue</a>
@@ -32,13 +32,13 @@ Choose Big Fat Fish, its winter outfit, or a runner for OpenAI, Claude, Gemini, 
 Open **Plugins → Add plugin → Package name or address**, enter the package below, and reload when prompted.
 
 ```text
-@ayanehana/dsh-reasoning-effort@1.0.0
+@ayanehana/dsh-reasoning-effort@1.0.1
 ```
 
 ### Web
 
 ```powershell
-dsh plugin --profile web add @ayanehana/dsh-reasoning-effort@1.0.0
+dsh plugin --profile web add @ayanehana/dsh-reasoning-effort@1.0.1
 ```
 
 Restart the DSH Web Host and refresh the page after installation.
