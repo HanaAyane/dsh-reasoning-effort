@@ -128,6 +128,33 @@ test('0.2.2 host shape still enforces the handler-side fence', async () => {
   assert.equal(response.body, 'unauthorized')
 })
 
+test('a UTF-8 character split across request chunks still parses', async () => {
+  const model = 'custom-模'
+  const bytes = Buffer.from(JSON.stringify({
+    type: 'client-request', rpcId: 'test', method: 'diagnose',
+    payload: { provider: 'custom', model },
+  }))
+  const splitAt = bytes.findIndex(byte => byte >= 0x80) + 1
+  assert.ok(splitAt > 0 && splitAt < bytes.length)
+  const route = await mountHost()
+  const events = {}
+  const { response, writer } = recordingResponse()
+  const pending = route.handler({
+    method: 'POST',
+    url: '/dsh-reasoning-effort/diagnose',
+    headers: { 'content-type': 'application/json' },
+    on: (name, callback) => { events[name] = callback },
+  }, writer)
+  queueMicrotask(() => {
+    events.data(bytes.subarray(0, splitAt))
+    events.data(bytes.subarray(splitAt))
+    events.end()
+  })
+  await pending
+  assert.equal(response.code, 200)
+  assert.equal(JSON.parse(response.body).result.value.model, model)
+})
+
 function store(initial) {
   let value = initial
   const listeners = new Set()
