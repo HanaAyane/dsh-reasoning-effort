@@ -519,6 +519,59 @@ test('a catalog reload cannot retarget the drawn effort', async () => {
   await act(async () => { tree.unmount() })
 })
 
+test('a pointer gesture does not submit a changed catalog', async () => {
+  storage.clear()
+  const low = { id: 'low', name: 'Low' }
+  const high = { id: 'high', name: 'High' }
+  const route = { provider: 'custom', model: 'reasoner', reasoningEffort: 'low' }
+  const initial = {
+    current: route, status: 'ready', error: null, pending: null, failures: [],
+    groups: [{ id: 'custom', name: 'Custom', models: [{ id: 'reasoner', name: 'Reasoner', reasoning: { efforts: [low, high] } }] }],
+  }
+  const directory = store(initial)
+  const selected = []
+  const controller = {
+    store: directory,
+    load: async () => directory.getSnapshot(),
+    select: async target => {
+      selected.push(target)
+      directory.set({ ...directory.getSnapshot(), current: target, status: 'ready', pending: null })
+      return { ok: true }
+    },
+  }
+  const adapt = client.makeAdaptationService({ call: async () => ({ ok: true, value: { ...answer(['low', 'high']), model: 'reasoner' } }) })
+  let tree
+  await act(async () => {
+    tree = TestRenderer.create(React.createElement(client.NativeEffortPanel, {
+      available: true, locked: false, directory, controller, load: () => {}, select: async () => true, adapt, agentTutorial: () => '', t,
+    }))
+  })
+  const track = {
+    getBoundingClientRect: () => ({ left: 0, width: 100 }),
+    focus() {},
+    hasPointerCapture: () => false,
+    setPointerCapture() {},
+    releasePointerCapture() {},
+  }
+  const range = () => tree.root.findByProps({ type: 'range', 'aria-label': 'effort.label' })
+  await act(async () => {
+    range().props.onPointerDown({ currentTarget: track, pointerId: 4, button: 0, clientX: 0, preventDefault() {} })
+  })
+  await act(async () => {
+    directory.set({
+      ...directory.getSnapshot(),
+      groups: [{ id: 'custom', name: 'Custom', models: [{ id: 'reasoner', name: 'Reasoner', reasoning: { efforts: [high, low] } }] }],
+    })
+  })
+  await act(async () => {
+    range().props.onPointerUp({ currentTarget: track, pointerId: 4, clientX: 0 })
+  })
+  assert.deepEqual(selected, [])
+  const statuses = tree.root.findAllByProps({ role: 'status' }).map(node => node.children.join(''))
+  assert.ok(statuses.includes('effort.catalogChanged'), `expected effort.catalogChanged, got ${statuses.join(' | ')}`)
+  await act(async () => { tree.unmount() })
+})
+
 test('a selection that changes during load is not submitted', async () => {
   storage.clear()
   const route = { provider: 'custom', model: 'reasoner' }
@@ -571,7 +624,6 @@ test('an acknowledgement is not a remembered effort', async () => {
     'remember the effort only after waitForSelection confirms it in src/client/effort-selection.ts',
   )
 })
-
 
 test('embedded slider selects the current route and respects the native lock', async () => {
   const efforts = [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }]
