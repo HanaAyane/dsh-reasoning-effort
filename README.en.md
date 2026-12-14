@@ -55,7 +55,7 @@ Open **Settings → Reasoning effort slider** to follow the active model, choose
 
 ## Compatibility and custom models
 
-- Compatibility maintenance targets DSH RC builds. The current source targets **DSH 0.3.0-rc.1**. For DSH 0.2.2, keep plugin **1.0.0**.
+- Compatibility maintenance targets DSH RC builds. The current source targets **DSH 0.3.0-rc.2**. For DSH 0.2.2, keep plugin **1.0.0**.
 - If a custom model has no effort levels, open **Settings → Models → Edit provider → Customized settings → Model options → Reasoning levels** and use the values from the endpoint’s API documentation.
 
 Thanks to @xihucuyudaichi for contributing the original set of model runners. [PR #9](https://github.com/HanaAyane/dsh-reasoning-effort/pull/9)
