@@ -55,7 +55,7 @@ dsh plugin --profile web add @ayanehana/dsh-reasoning-effort@1.0.1
 
 ## 兼容性与自定义模型
 
-- 兼容性维护以 DSH RC 版本为目标。当前源码适配 **DSH 0.3.0-rc.3**。使用 DSH 0.2.2 的用户请保留插件 **1.0.0**。
+- 兼容性维护以 DSH RC 版本为目标。当前源码适配 **DSH 0.3.0-rc.4**。使用 DSH 0.2.2 的用户请保留插件 **1.0.0**。
 - 自定义模型缺少档位时，在 **设置 → 模型 → 编辑提供商 → 自定义设置 → 模型选项 → 推理等级**，按端点的 API 文档填写。
 
 感谢 @xihucuyudaichi 为多模型滑块贡献初版精灵图。 [PR #9](https://github.com/HanaAyane/dsh-reasoning-effort/pull/9)
