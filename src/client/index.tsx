@@ -272,7 +272,7 @@ const SLOT = 'conversation.input.model'
 const SETTINGS_SLOT = 'settings.section'
 const ENABLED_STORAGE_KEY = 'dsh-reasoning-effort.enabled'
 const LEGACY_ENABLED_STORAGE_KEY = '@dsh-external/dsh-reasoning-effort.enabled'
-export const inject = ['slots', 'sessions', 'modelDirectories', 'connection', 'locale', 'remote', 'remote.session']
+export const inject = ['slots', 'sessions', 'modelDirectories', 'connection', 'locale', 'remote', 'remote:session']
 
 function readEnabledPreference(): boolean {
   try {

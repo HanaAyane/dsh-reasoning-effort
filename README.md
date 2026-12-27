@@ -2,7 +2,7 @@
   <img src="./assets/readme/hero-v1.webp" width="420" alt="身穿蓝色女仆装、向右奔跑的大肥鱼">
 </p>
 
-<h1 align="center">dsh-reasoning-effort 1.0.1</h1>
+<h1 align="center">dsh-reasoning-effort 1.0.2</h1>
 
 <p align="center">在 <strong>DeepSeek Harness</strong> 的原生模型菜单里拖动调节推理强度。支持 <strong>9 个模型家族、10 个跑步形象</strong>，以及可以直接试拖的独立设置页。</p>
 
@@ -32,13 +32,13 @@
 在 **插件 → 添加插件 → 包名或地址** 填入下面的包名，安装后按提示重新加载。
 
 ```text
-@ayanehana/dsh-reasoning-effort@1.0.1
+@ayanehana/dsh-reasoning-effort@1.0.2
 ```
 
 ### Web
 
 ```powershell
-dsh plugin --profile web add @ayanehana/dsh-reasoning-effort@1.0.1
+dsh plugin --profile web add @ayanehana/dsh-reasoning-effort@1.0.2
 ```
 
 安装后重启 DSH Web Host，再刷新页面。
@@ -55,7 +55,7 @@ dsh plugin --profile web add @ayanehana/dsh-reasoning-effort@1.0.1
 
 ## 兼容性与自定义模型
 
-- 兼容性维护以 DSH RC 版本为目标。当前源码适配 **DSH 0.3.0-rc.4**。使用 DSH 0.2.2 的用户请保留插件 **1.0.0**。
+- 插件 **1.0.2** 适配 **DSH 0.4.0-rc.1**。使用 DSH 0.3.x（含 RC）的用户请保留插件 **1.0.1**，使用 DSH 0.2.2 的用户请保留 **1.0.0**。
 - 自定义模型缺少档位时，在 **设置 → 模型 → 编辑提供商 → 自定义设置 → 模型选项 → 推理等级**，按端点的 API 文档填写。
 
 感谢 @xihucuyudaichi 为多模型滑块贡献初版精灵图。 [PR #9](https://github.com/HanaAyane/dsh-reasoning-effort/pull/9)

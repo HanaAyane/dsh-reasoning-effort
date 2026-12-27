@@ -392,10 +392,7 @@ body:not([data-ds-dark-theme]) .re-effort[data-re-runner="deepseek-winter"] .re-
   width: fit-content;
 }
 .re-native-pane {
-  /* The host owns the menu surface: DSH 0.2.3 pins its model menu to 240px
-     (.settingsMenu) and clips overflow, while older hosts size the menu to
-     its content. Start at the plugin's 312px design width and let the host's
-     content box narrow it, instead of assuming a fixed menu width. */
+  /* Let the available space around the host's CSS anchor narrow the pane. */
   width: 312px;
   max-width: 100%;
   min-width: 0;

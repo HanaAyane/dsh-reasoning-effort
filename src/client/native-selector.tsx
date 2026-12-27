@@ -3,7 +3,6 @@ import type { ReactElement, ReactNode, ReactPortal } from 'react'
 import type { ModelSelection } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { ModelDirectory } from '@deepseek-ai/dsh-client-ui-model-selection/client'
 import { restoreRememberedEffort } from './effort-selection.js'
-import { positionNativeModelMenu } from './menu-position.js'
 
 // RC1 supports extra panes but has no override for its effort row. Keep this small adapter
 // isolated: the native registration retains its inject, locale, child slots,
@@ -81,7 +80,7 @@ export function wrapNativeSelector(Native: (props: NativeProps) => ReactNode, re
       const panel = panelRef.current
       const menu = panel?.closest<HTMLElement>('[id][aria-label]') ?? menuRef.current
       menuRef.current = panel ? menu : null
-      if (menu) positionNativeModelMenu(menu)
+      // DSH 0.4 positions the portaled menu with CSS anchors, including after pane swaps.
       if (panel) panel.focus({ preventScroll: true })
       else menu?.querySelector<HTMLElement>('[data-re-effort-entry]')?.focus({ preventScroll: true })
     }, [menuOpen, effort])

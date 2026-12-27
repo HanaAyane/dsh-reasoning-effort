@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.0.2] - 2026-12-27
+
+- Target DSH 0.4.0-rc.1, Cordis 4.3 and Schemastery 3.21. Use the new `remote:session` service key. Keep plugin 1.0.1 on DSH 0.3.x.
+- Let DSH position the native effort panel with its CSS anchor when opening the slider and returning to the model menu.
+- Verify the team icon, options, model search and effort changes against the published RC1 selector.
+
 ## [1.0.1] - 2026-12-13
 
 - Target DSH 0.3.0-rc.1 with React 19, Cordis 4.2 and the RC1 Node.js requirements.

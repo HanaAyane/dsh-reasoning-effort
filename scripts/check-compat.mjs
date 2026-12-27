@@ -358,7 +358,7 @@ test(`native selector offers the appropriate control for effort count ${reasonin
     MenuSurface: React.forwardRef(({ children, ...props }, ref) => React.createElement('div', { ...props, ref }, children)),
     MenuGroup: ({ children }) => React.createElement('section', null, children),
   }, { get: (target, key) => target[key] ?? key })
-  let NativeSelect
+  let NativeSelect, registration
   vm.runInNewContext(source, {
     window: { __ModuleLoader__: { load: ({ factory }) => {
       const plugin = factory(name => ({
@@ -371,7 +371,12 @@ test(`native selector offers the appropriate control for effort count ${reasonin
         inject: (keys, callback) => { if (keys.includes('slots')) callback(scope) },
         slots: {
           inject: (_, callback) => callback(),
-          register: ({ name }, component) => { if (name === 'conversation.input.model') NativeSelect = component },
+          register: (options, component) => {
+            if (options.name === 'conversation.input.model') {
+              registration = options
+              NativeSelect = component
+            }
+          },
         },
       }
       plugin.apply(scope)
@@ -388,13 +393,21 @@ test(`native selector offers the appropriate control for effort count ${reasonin
   const modelSwitches = []
   const props = {
     locked: false, available: true, directory, load: () => {}, t,
+    useProjection: (key, project) => {
+      assert.equal(key, 'agentTeam')
+      return project({ enabled: true })
+    },
     useMobile: () => false, useDocumentPortal: () => React.Fragment, resolveText: text => text,
     select: async target => {
       modelSwitches.push({ ...target })
       directory.set({ ...directory.getSnapshot(), current: target })
       return { ok: true }
     },
-    renderSlot: (_name, _owner, opts) => opts?.fallback,
+    renderSlot: (name, _owner, opts) => {
+      if (name === 'conversation.input.model.teamIcon') return React.createElement('i', { 'data-team-icon': true })
+      if (name === 'conversation.input.model.options') return React.createElement('button', { role: 'switch' }, 'Teams')
+      return opts?.fallback
+    },
   }
   // Exercise production registration/injection, not just the tree adapter.
   // A real directory load publishes snapshots observed by the native parent.
@@ -408,7 +421,7 @@ test(`native selector offers the appropriate control for effort count ${reasonin
     if (loads < 20) directory.set({ ...directory.getSnapshot() })
     return directory.getSnapshot()
   } }
-  const entry = { component: NativeSelect, locale: 'model', children: { 'conversation.input.model.label': {} } }
+  const entry = { ...registration, component: NativeSelect }
   let dispose
   client.apply({
     get: name => ({ modelDirectories: { directoryFor: () => controller }, sessions: { subagentAddress: () => undefined } })[name],
@@ -421,9 +434,16 @@ test(`native selector offers the appropriate control for effort count ${reasonin
   let tree
   await act(async () => { tree = TestRenderer.create(React.createElement(NativeSelect, props)) })
   await act(async () => { tree.root.findByProps({ 'aria-haspopup': 'menu' }).props.onClick() })
+  const trigger = tree.root.findByProps({ 'aria-haspopup': 'menu' })
+  assert.ok(trigger.findAllByProps({ 'data-team-icon': true }).length > 0)
+  const anchor = trigger.props.style['--dsh-model-anchor']
+  assert.ok(anchor)
+  assert.equal(tree.root.findByProps({ role: 'switch' }).children[0], 'Teams')
   const row = name => tree.root.findAllByType('button').find(button => button.findAll(node => node.children.includes(name)).length > 0)
   await act(async () => { row('menu.effort').props.onClick() })
   assert.ok(loads <= 2, `opening effort triggered ${loads} loads`)
+  const menu = tree.root.findByProps({ 'data-model-menu': '' })
+  assert.equal(menu.props.style['--dsh-model-anchor'], anchor)
   const openingLoads = loads
   await act(async () => { directory.set({ ...directory.getSnapshot() }) })
   assert.equal(loads, openingLoads, 'parent snapshot updates must not reload the panel')
@@ -470,6 +490,7 @@ test(`native selector offers the appropriate control for effort count ${reasonin
   assert.equal(stopped, false)
   await act(async () => { tree.root.findByProps({ className: 're-native-pane' }).props.onKeyDown({ key: 'Escape', preventDefault() {}, stopPropagation() {} }) })
   assert.equal(tree.root.findAllByProps({ className: 're-native-effort' }).length, 0)
+  assert.equal(tree.root.findByProps({ role: 'switch' }).children[0], 'Teams')
   await act(async () => { row('menu.model').props.onClick() })
   const search = tree.root.findByProps({ role: 'searchbox' })
   await act(async () => { search.props.onChange({ currentTarget: { value: 'Model 3' }, target: { value: 'Model 3' } }) })

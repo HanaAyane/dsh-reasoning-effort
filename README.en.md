@@ -2,7 +2,7 @@
   <img src="./assets/readme/hero-v1.webp" width="420" alt="Big Fat Fish running in a blue maid outfit">
 </p>
 
-<h1 align="center">dsh-reasoning-effort 1.0.1</h1>
+<h1 align="center">dsh-reasoning-effort 1.0.2</h1>
 
 <p align="center">Drag to adjust reasoning effort inside <strong>DeepSeek Harness</strong>’s native model menu. Choose from <strong>10 runners across 9 model families</strong> and try the slider in Settings.</p>
 
@@ -32,13 +32,13 @@ Choose Big Fat Fish, its winter outfit, or a runner for OpenAI, Claude, Gemini, 
 Open **Plugins → Add plugin → Package name or address**, enter the package below, and reload when prompted.
 
 ```text
-@ayanehana/dsh-reasoning-effort@1.0.1
+@ayanehana/dsh-reasoning-effort@1.0.2
 ```
 
 ### Web
 
 ```powershell
-dsh plugin --profile web add @ayanehana/dsh-reasoning-effort@1.0.1
+dsh plugin --profile web add @ayanehana/dsh-reasoning-effort@1.0.2
 ```
 
 Restart the DSH Web Host and refresh the page after installation.
@@ -55,7 +55,7 @@ Open **Settings → Reasoning effort slider** to follow the active model, choose
 
 ## Compatibility and custom models
 
-- Compatibility maintenance targets DSH RC builds. The current source targets **DSH 0.3.0-rc.4**. For DSH 0.2.2, keep plugin **1.0.0**.
+- Plugin **1.0.2** targets **DSH 0.4.0-rc.1**. For DSH 0.3.x (including RCs), keep plugin **1.0.1**. For DSH 0.2.2, keep **1.0.0**.
 - If a custom model has no effort levels, open **Settings → Models → Edit provider → Customized settings → Model options → Reasoning levels** and use the values from the endpoint’s API documentation.
 
 Thanks to @xihucuyudaichi for contributing the original set of model runners. [PR #9](https://github.com/HanaAyane/dsh-reasoning-effort/pull/9)
